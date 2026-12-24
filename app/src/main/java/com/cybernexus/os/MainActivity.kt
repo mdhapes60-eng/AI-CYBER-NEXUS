@@ -2,6 +2,8 @@ package com.cybernexus.os
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.ComponentName
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.IntentFilter
@@ -65,6 +67,40 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun isAccessibilityEnabled(): Boolean {
+            val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            val expected = ComponentName(this@MainActivity, NexusAccessibilityService::class.java).flattenToString()
+            return enabled.split(':').any { ComponentName.unflattenFromString(it)?.flattenToString() == expected }
+        }
+
+        @JavascriptInterface fun openAccessibilitySettings() {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Accessibility privacy notice")
+                    .setMessage("এই build-এর Accessibility service কোনো screen text পড়ে না, click/gesture করে না এবং কোনো তথ্য সংগ্রহ করে না। Android Settings খুলবে; enable করা ঐচ্ছিক।")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("Settings খুলুন") { _, _ ->
+                        try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                        catch (_: Exception) { Toast.makeText(this@MainActivity, "Accessibility Settings খোলা যায়নি", Toast.LENGTH_SHORT).show() }
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun getAiDeviceProfile(): String {
+            val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+            val memory = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(memory)
+            return JSONObject()
+                .put("sdk", Build.VERSION.SDK_INT)
+                .put("android", Build.VERSION.RELEASE ?: "Unknown")
+                .put("totalRamMb", memory.totalMem / (1024 * 1024))
+                .put("availableRamMb", memory.availMem / (1024 * 1024))
+                .put("lowMemory", memory.lowMemory)
+                .put("abis", org.json.JSONArray(Build.SUPPORTED_ABIS.toList()))
+                .toString()
+        }
+
         @JavascriptInterface fun startVoice() { runOnUiThread { beginSpeech() } }
 
         @JavascriptInterface fun speak(text: String) {
@@ -207,13 +243,21 @@ class MainActivity : Activity() {
                 var connection: HttpURLConnection? = null
                 try {
                     connection = (URL("https://www.cisa.gov/cybersecurity-advisories/all.xml").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 9000
-                        readTimeout = 9000
+                        connectTimeout = 10000
+                        readTimeout = 10000
                         requestMethod = "GET"
-                        setRequestProperty("User-Agent", "CyberNexusOS/0.4")
+                        instanceFollowRedirects = true
+                        setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+                        setRequestProperty("User-Agent", "CyberNexusOS/0.6 (public CISA feed reader)")
+                    }
+                    val response = connection.responseCode
+                    require(response in 200..299) { "CISA feed HTTP status: $response" }
+                    require(connection.contentLengthLong <= 0L || connection.contentLengthLong <= 3L * 1024L * 1024L) {
+                        "CISA feed response exceeded the 3 MB safety limit."
                     }
                     connection.inputStream.use { stream ->
                         val parser = Xml.newPullParser()
+                        parser.setFeature("http://xmlpull.org/v1/doc/features.html#process-docdecl", false)
                         parser.setInput(stream, "UTF-8")
                         var event = parser.eventType
                         var inItem = false
@@ -241,7 +285,15 @@ class MainActivity : Activity() {
                     }
                 } catch (_: Exception) { }
                 finally { connection?.disconnect() }
-                val payload = JSONObject().put("items", items).put("source", "CISA").put("ok", items.length() > 0)
+                val safeItems = org.json.JSONArray()
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    val link = item.optString("link")
+                    if (link.startsWith("https://www.cisa.gov/")) safeItems.put(item)
+                }
+                val payload = JSONObject().put("items", safeItems).put("source", "CISA")
+                    .put("ok", safeItems.length() > 0)
+                    .put("error", if (safeItems.length() > 0) JSONObject.NULL else "Feed unavailable, empty, or returned no verified CISA links.")
                 web.post { web.evaluateJavascript("window.nexusIntelResult(" + JSONObject.quote(payload.toString()) + ")", null) }
             }
         }

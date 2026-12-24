@@ -21,6 +21,12 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.InetAddress
+import java.util.concurrent.Executors
 import org.json.JSONObject
 import java.util.Locale
 
@@ -28,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var speech: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
+    private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +115,81 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun openPhoneAction(kind: String, value: String) {
+            runOnUiThread {
+                try {
+                    val intent = when (kind) {
+                        "dial" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(value)))
+                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(value)))
+                        else -> Intent(Settings.ACTION_SETTINGS)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "এই কাজটি খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface fun lookupDomain(host: String) {
+            val clean = host.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore("/")
+            if (!clean.matches(Regex("^[a-z0-9.-]{1,253}$")) || clean.contains("..")) {
+                web.post { web.evaluateJavascript("window.nexusDomainResult('অবৈধ ডোমেইন নাম')", null) }
+                return
+            }
+            io.execute {
+                val result = try {
+                    InetAddress.getAllByName(clean).take(8).joinToString(", ") { it.hostAddress ?: "" }
+                } catch (_: Exception) { "DNS lookup ব্যর্থ; ডোমেইন পাওয়া যায়নি বা নেটওয়ার্ক নেই।" }
+                val quoted = JSONObject.quote(result)
+                web.post { web.evaluateJavascript("window.nexusDomainResult($quoted)", null) }
+            }
+        }
+
+        @JavascriptInterface fun loadIntelFeed() {
+            io.execute {
+                val items = org.json.JSONArray()
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = (URL("https://www.cisa.gov/cybersecurity-advisories/all.xml").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 9000
+                        readTimeout = 9000
+                        requestMethod = "GET"
+                        setRequestProperty("User-Agent", "CyberNexusOS/0.4")
+                    }
+                    connection.inputStream.use { stream ->
+                        val parser = Xml.newPullParser()
+                        parser.setInput(stream, "UTF-8")
+                        var event = parser.eventType
+                        var inItem = false
+                        var title = ""
+                        var link = ""
+                        var date = ""
+                        while (event != XmlPullParser.END_DOCUMENT && items.length() < 15) {
+                            when (event) {
+                                XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
+                                    "item", "entry" -> { inItem = true; title = ""; link = ""; date = "" }
+                                    "title" -> if (inItem) title = parser.nextText().trim()
+                                    "link" -> if (inItem) {
+                                        val href = parser.getAttributeValue(null, "href")
+                                        link = (href ?: parser.nextText()).trim()
+                                    }
+                                    "pubdate", "published", "updated" -> if (inItem) date = parser.nextText().trim()
+                                }
+                                XmlPullParser.END_TAG -> if (parser.name.equals("item", true) || parser.name.equals("entry", true)) {
+                                    if (title.isNotBlank()) items.put(JSONObject().put("title", title).put("link", link).put("date", date))
+                                    inItem = false
+                                }
+                            }
+                            event = parser.next()
+                        }
+                    }
+                } catch (_: Exception) { }
+                finally { connection?.disconnect() }
+                val payload = JSONObject().put("items", items).put("source", "CISA").put("ok", items.length() > 0)
+                web.post { web.evaluateJavascript("window.nexusIntelResult(" + JSONObject.quote(payload.toString()) + ")", null) }
+            }
+        }
+
         @JavascriptInterface fun showMessage(message: String) {
             runOnUiThread { Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show() }
         }
@@ -159,6 +241,7 @@ class MainActivity : Activity() {
         speech?.destroy()
         tts?.stop()
         tts?.shutdown()
+        io.shutdownNow()
         web.destroy()
         super.onDestroy()
     }

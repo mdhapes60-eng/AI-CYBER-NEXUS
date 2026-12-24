@@ -30,7 +30,7 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                tts?.language = Locale("bn", "BD")
+                tts?.setLanguage(Locale("bn", "BD"))
             }
         }
         web = WebView(this).apply {

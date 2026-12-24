@@ -302,27 +302,12 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun isOnDeviceModelDownloaded(): Boolean = aiManager.isModelDownloaded()
 
-        @JavascriptInterface fun downloadOnDeviceModel() {
-            aiManager.downloadModel(
-                onProgress = { received, total ->
-                    web.post { web.evaluateJavascript("window.nexusModelProgress($received,$total)", null) }
-                },
-                onComplete = {
-                    web.post { web.evaluateJavascript("window.nexusModelDownloaded()", null) }
-                },
-                onError = { error ->
-                    web.post { web.evaluateJavascript("window.nexusModelError(" + JSONObject.quote(error) + ")", null) }
-                }
-            )
-        }
-
-        @JavascriptInterface fun cancelOnDeviceModelDownload() {
-            aiManager.cancelModelDownload()
-        }
-
         @JavascriptInterface fun loadOnDeviceModel() {
-            web.post { web.evaluateJavascript("window.nexusModelStatus('মডেল চালু হচ্ছে…')", null) }
+            web.post { web.evaluateJavascript("window.nexusModelStatus('APK থেকে মডেল প্রস্তুত করা হচ্ছে…')", null) }
             aiManager.loadModel(
+                onProgress = { copied, _ ->
+                    web.post { web.evaluateJavascript("window.nexusModelProgress($copied,-1)", null) }
+                },
                 onReady = { web.post { web.evaluateJavascript("window.nexusModelReady()", null) } },
                 onError = { error ->
                     web.post { web.evaluateJavascript("window.nexusModelError(" + JSONObject.quote(error) + ")", null) }

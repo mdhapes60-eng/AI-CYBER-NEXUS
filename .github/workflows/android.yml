@@ -36,6 +36,10 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK for Android 11
         run: gradle assembleDebug
+      - name: Verify public CISA RSS feed format
+        run: |
+          curl --fail --location --silent --show-error --max-time 25 https://www.cisa.gov/cybersecurity-advisories/all.xml -o /tmp/cisa-all.xml
+          python3 -c "import xml.etree.ElementTree as E; r=E.parse('/tmp/cisa-all.xml').getroot(); print('CISA feed root:', r.tag); assert r.tag.lower().endswith(('rss','feed'))"
       - name: Install and launch on Android 11 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -49,4 +53,5 @@ jobs:
             sleep 8
             adb shell pidof com.cybernexus.os
             adb shell dumpsys package com.cybernexus.os | grep -q NexusAccessibilityService
-            adb logcat -d -t 1200 | grep -E "FATAL EXCEPTION|AndroidRuntime" && exit 1 || true
+            adb shell getprop ro.build.version.sdk | grep -q '^30$'
+            if adb logcat -d -t 1200 | grep -E "FATAL EXCEPTION|AndroidRuntime"; then exit 1; fi

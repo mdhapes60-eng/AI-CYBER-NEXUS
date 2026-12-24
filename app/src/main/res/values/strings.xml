@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nexus_accessibility_description">User-enabled Phone Agent foundation. Does not read screen content or perform actions in this build.</string>
+</resources>

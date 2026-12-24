@@ -3,12 +3,12 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-android {
+dependencies {\n    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.21.0'\n    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'\n}\n\nandroid {
     namespace 'com.cybernexus.os'
     compileSdk 35
     defaultConfig {
         applicationId 'com.cybernexus.os'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode 3
         versionName '0.3.0'

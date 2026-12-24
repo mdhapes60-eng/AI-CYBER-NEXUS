@@ -14,7 +14,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.1.0'
       - name: Fetch licensed Qwen3-0.6B model for APK
         run: |
           mkdir -p app/src/main/assets/models

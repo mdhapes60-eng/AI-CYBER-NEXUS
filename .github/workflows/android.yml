@@ -40,7 +40,8 @@ jobs:
           compression-level: 0
   android-11-smoke-test:
     needs: build
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 hosted runners retain the KVM setup expected by the Android emulator action.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Download built APK

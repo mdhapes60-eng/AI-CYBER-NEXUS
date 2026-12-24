@@ -3,8 +3,13 @@ package com.cybernexus.os
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -16,6 +21,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import org.json.JSONObject
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -29,16 +35,21 @@ class MainActivity : Activity() {
         window.navigationBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                tts?.setLanguage(Locale("bn", "BD"))
-            }
+            if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("bn", "BD"))
         }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
             webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    return url == null || !url.startsWith("file:///android_asset/")
+                }
+            }
             addJavascriptInterface(Bridge(), "NexusAndroid")
             loadUrl("file:///android_asset/index.html")
         }
@@ -50,10 +61,34 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
-                if (text.isNotBlank()) {
-                    tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
-                }
+                if (text.isNotBlank()) tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
             }
+        }
+
+        @JavascriptInterface fun getDeviceInfo(): String {
+            val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val percent = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+            val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            val network = when {
+                caps == null -> "Offline"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                else -> "Connected"
+            }
+            return JSONObject().put("model", Build.MANUFACTURER + " " + Build.MODEL)
+                .put("android", Build.VERSION.RELEASE ?: "Unknown")
+                .put("sdk", Build.VERSION.SDK_INT)
+                .put("battery", percent)
+                .put("charging", charging)
+                .put("network", network)
+                .toString()
         }
 
         @JavascriptInterface fun openSystem(which: String) {
@@ -100,7 +135,7 @@ class MainActivity : Activity() {
             }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                val safe = org.json.JSONObject.quote(spoken)
+                val safe = JSONObject.quote(spoken)
                 web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult($safe)", null)
             }
             override fun onPartialResults(partialResults: Bundle?) {}

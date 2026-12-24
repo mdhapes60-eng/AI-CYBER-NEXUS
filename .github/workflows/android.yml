@@ -36,6 +36,16 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK for Android 11
         run: gradle assembleDebug
+      - name: Validate dashboard JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          html = open("app/src/main/assets/index.html", encoding="utf-8").read()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert scripts, "No inline JavaScript block found"
+          open("/tmp/nexus-dashboard.js", "w", encoding="utf-8").write("\\n".join(scripts))
+          PY
+          node --check /tmp/nexus-dashboard.js
       - name: Verify public CISA RSS feed format
         run: |
           curl --fail --location --silent --show-error --max-time 25 https://www.cisa.gov/cybersecurity-advisories/all.xml -o /tmp/cisa-all.xml

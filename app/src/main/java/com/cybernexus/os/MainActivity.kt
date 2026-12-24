@@ -252,7 +252,7 @@ class MainActivity : Activity() {
                     }
                     val response = connection.responseCode
                     require(response in 200..299) { "CISA feed HTTP status: $response" }
-                    require(connection.contentLengthLong <= 0L || connection.contentLengthLong <= 3L * 1024L * 1024L) {
+                    require(connection.contentLength <= 0 || connection.contentLength <= 3 * 1024 * 1024) {
                         "CISA feed response exceeded the 3 MB safety limit."
                     }
                     connection.inputStream.use { stream ->

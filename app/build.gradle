@@ -9,6 +9,9 @@ dependencies {
 }
 
 android {
+    androidResources {
+        noCompress += 'litertlm'
+    }
     namespace 'com.cybernexus.os'
     compileSdk 35
     defaultConfig {

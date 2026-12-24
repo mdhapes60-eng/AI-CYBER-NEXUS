@@ -1,6 +1,6 @@
 # CYBER NEXUS OS
 
-Android application foundation for a personal AI command-center concept.
+Android app foundation for a personal AI command-center concept.
 
 ## Included in the current source
 - Dark navy / cyan / violet dashboard with animated core and six workspace panels.
@@ -8,15 +8,23 @@ Android application foundation for a personal AI command-center concept.
 - Bengali text-to-speech using the installed Android TTS engine.
 - Voice shortcuts to open the app's local workspaces.
 - Local Vault notes, task-plan drafts, and activity history stored in WebView local storage.
-- Cyber Lab: domain DNS lookup and passive HTTPS response-header inspection for public domains; non-standard ports, private/local IP results, and non-HTTPS targets are rejected. This is not a vulnerability scanner.
+- Cyber Lab: DNS lookup and passive HTTPS response-header inspection for public domains; non-standard ports, private/local IP results, and non-HTTPS targets are rejected. This is not a vulnerability scanner.
 - Phone Agent shortcuts to Android Wi-Fi settings, system settings, and this app's settings page.
 - Dialer and SMS composer launch only after an in-app confirmation; the app does not place calls or send messages automatically.
-- Live Intelligence attempts to load public CISA cybersecurity advisories. Availability depends on network/feed access; this is not device threat detection.
-- Report Center export of the local activity log as a text file.
+- Accessibility service is declared as a privacy-first foundation. It is opt-in and currently does not read screen text, inspect node trees, click, gesture, capture screens, or transmit accessibility data.
+- Live Intelligence fetches the public CISA all-advisories RSS feed, checks HTTP status and response size, parses RSS/Atom entries, and only presents HTTPS links on www.cisa.gov. Feed availability depends on network access.
+- Nexus AI currently includes a limited rule-based offline helper and a device RAM/API/ABI profile check. No LLM model is downloaded or installed yet.
+- Report Center exports the local activity log as a text file.
 - Network and device information are read from Android at runtime; no fabricated threat metrics.
 
+## On-device AI feasibility
+Google LiteRT-LM supports Android API 24+; Android 11 (API 30) meets that OS baseline. A candidate is LiteRT Community Qwen3-0.6B, Apache-2.0 licensed, with a 328 MiB dynamic-INT4 model artifact; actual memory and speed depend heavily on device and backend. The model is not bundled in the APK and is not downloaded automatically. Device-profile output is not an inference benchmark; real inference testing still requires an explicit model download and a physical-device test.
+
+## Android 11 validation
+GitHub Actions builds the APK and runs an Android 11 (API 30) emulator install/launch smoke test. It also checks that the public CISA feed returns parseable XML. Emulator success does not prove performance on every physical Android 11 device.
+
 ## Important limitations
-This remains a functional local Android UI foundation, not a complete autonomous AI operating system. Nexus AI is a small rule-based offline helper, not a full language model. No on-device LLM, Accessibility service, background wake-word listener, cross-app automation, vulnerability scanner, encrypted vault, cloud sync, or remote agent execution is connected. The avatar is a CSS illustration, not a rigged 3D character. Do not treat locally generated task plans as executed actions. Build success does not replace runtime testing on a physical Android device.
+This remains a functional local Android UI foundation, not a complete autonomous AI operating system. No interactive Accessibility automation, background wake-word listener, cross-app control, vulnerability scanner, encrypted vault, cloud sync, or remote agent execution is connected. The avatar is a CSS illustration, not a rigged 3D character. Do not treat locally generated task plans as executed actions. Build success does not replace physical-device runtime testing.
 
 ## Build
-GitHub Actions workflow: `.github/workflows/android.yml` (push to `main` or manual dispatch). The workflow currently produces a debug APK as a workflow artifact; it is not a signed release build.
+GitHub Actions workflow: `.github/workflows/android.yml` (push to `main` or manual dispatch). It produces a debug APK artifact, not a signed release build.

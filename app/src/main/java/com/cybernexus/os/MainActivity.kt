@@ -4,10 +4,13 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -18,12 +21,18 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private var speech: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.navigationBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.decorView.systemUiVisibility = 0
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale("bn", "BD")
+            }
+        }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -38,6 +47,32 @@ class MainActivity : Activity() {
 
     inner class Bridge {
         @JavascriptInterface fun startVoice() { runOnUiThread { beginSpeech() } }
+
+        @JavascriptInterface fun speak(text: String) {
+            runOnUiThread {
+                if (text.isNotBlank()) {
+                    tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
+                }
+            }
+        }
+
+        @JavascriptInterface fun openSystem(which: String) {
+            runOnUiThread {
+                try {
+                    val intent = when (which) {
+                        "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+                        "app" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.parse("package:$packageName")
+                        }
+                        else -> Intent(Settings.ACTION_SETTINGS)
+                    }
+                    startActivity(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "এই Settings screen খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         @JavascriptInterface fun showMessage(message: String) {
             runOnUiThread { Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show() }
         }
@@ -64,8 +99,8 @@ class MainActivity : Activity() {
                 web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult('ভয়েস শনাক্ত করা যায়নি। আবার চেষ্টা করো।')", null)
             }
             override fun onResults(results: Bundle?) {
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                val safe = org.json.JSONObject.quote(text)
+                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                val safe = org.json.JSONObject.quote(spoken)
                 web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult($safe)", null)
             }
             override fun onPartialResults(partialResults: Bundle?) {}
@@ -87,6 +122,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         speech?.destroy()
+        tts?.stop()
+        tts?.shutdown()
         web.destroy()
         super.onDestroy()
     }

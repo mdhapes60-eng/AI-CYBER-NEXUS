@@ -159,19 +159,20 @@ class MainActivity : Activity() {
                         it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress ||
                         it.isSiteLocalAddress || it.isMulticastAddress
                     }) { "Private বা local network target অনুমোদিত নয়।" }
-                    connection = (parsed.openConnection() as HttpURLConnection).apply {
+                    val conn = (parsed.openConnection() as HttpURLConnection).apply {
                         connectTimeout = 7000
                         readTimeout = 7000
                         requestMethod = "HEAD"
                         instanceFollowRedirects = false
                         setRequestProperty("User-Agent", "CyberNexusOS/0.5")
                     }
-                    val code = connection.responseCode
+                    connection = conn
+                    val code = conn.responseCode
                     val names = listOf("strict-transport-security", "content-security-policy",
                         "x-content-type-options", "x-frame-options", "referrer-policy",
                         "permissions-policy")
                     val headers = JSONObject()
-                    names.forEach { name -> headers.put(name, connection.getHeaderField(name) ?: JSONObject.NULL) }
+                    names.forEach { name -> headers.put(name, conn.getHeaderField(name) ?: JSONObject.NULL) }
                     payload.put("ok", true).put("status", code).put("headers", headers)
                         .put("url", parsed.protocol + "://" + parsed.host)
                 } catch (e: Exception) {

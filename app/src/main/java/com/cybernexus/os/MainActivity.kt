@@ -35,12 +35,14 @@ import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var aiManager: OnDeviceAiManager
     private var speech: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        aiManager = OnDeviceAiManager(this)
         window.statusBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.navigationBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.decorView.systemUiVisibility = 0
@@ -298,6 +300,49 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun isOnDeviceModelDownloaded(): Boolean = aiManager.isModelDownloaded()
+
+        @JavascriptInterface fun downloadOnDeviceModel() {
+            aiManager.downloadModel(
+                onProgress = { received, total ->
+                    web.post { web.evaluateJavascript("window.nexusModelProgress($received,$total)", null) }
+                },
+                onComplete = {
+                    web.post { web.evaluateJavascript("window.nexusModelDownloaded()", null) }
+                },
+                onError = { error ->
+                    web.post { web.evaluateJavascript("window.nexusModelError(" + JSONObject.quote(error) + ")", null) }
+                }
+            )
+        }
+
+        @JavascriptInterface fun cancelOnDeviceModelDownload() {
+            aiManager.cancelModelDownload()
+        }
+
+        @JavascriptInterface fun loadOnDeviceModel() {
+            web.post { web.evaluateJavascript("window.nexusModelStatus('মডেল চালু হচ্ছে…')", null) }
+            aiManager.loadModel(
+                onReady = { web.post { web.evaluateJavascript("window.nexusModelReady()", null) } },
+                onError = { error ->
+                    web.post { web.evaluateJavascript("window.nexusModelError(" + JSONObject.quote(error) + ")", null) }
+                }
+            )
+        }
+
+        @JavascriptInterface fun sendOnDevicePrompt(prompt: String) {
+            aiManager.sendMessage(
+                prompt,
+                onChunk = { chunk ->
+                    web.post { web.evaluateJavascript("window.nexusModelChunk(" + JSONObject.quote(chunk) + ")", null) }
+                },
+                onComplete = { web.post { web.evaluateJavascript("window.nexusModelComplete()", null) } },
+                onError = { error ->
+                    web.post { web.evaluateJavascript("window.nexusModelError(" + JSONObject.quote(error) + ")", null) }
+                }
+            )
+        }
+
         @JavascriptInterface fun showMessage(message: String) {
             runOnUiThread { Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show() }
         }
@@ -347,6 +392,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         speech?.destroy()
+        aiManager.shutdown()
         tts?.stop()
         tts?.shutdown()
         io.shutdownNow()

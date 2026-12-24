@@ -145,6 +145,43 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun inspectHttpsHeaders(input: String) {
+            val raw = input.trim()
+            io.execute {
+                val payload = JSONObject()
+                var connection: HttpURLConnection? = null
+                try {
+                    val target = if (raw.startsWith("https://", true)) raw else "https://$raw"
+                    val parsed = URL(target)
+                    require(parsed.protocol.equals("https", true) && parsed.userInfo == null) { "শুধু public HTTPS domain ব্যবহার করো।" }
+                    val addresses = InetAddress.getAllByName(parsed.host)
+                    require(addresses.isNotEmpty() && addresses.none {
+                        it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress ||
+                        it.isSiteLocalAddress || it.isMulticastAddress
+                    }) { "Private বা local network target অনুমোদিত নয়।" }
+                    connection = (parsed.openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 7000
+                        readTimeout = 7000
+                        requestMethod = "HEAD"
+                        instanceFollowRedirects = false
+                        setRequestProperty("User-Agent", "CyberNexusOS/0.5")
+                    }
+                    val code = connection.responseCode
+                    val names = listOf("strict-transport-security", "content-security-policy",
+                        "x-content-type-options", "x-frame-options", "referrer-policy",
+                        "permissions-policy")
+                    val headers = JSONObject()
+                    names.forEach { name -> headers.put(name, connection.getHeaderField(name) ?: JSONObject.NULL) }
+                    payload.put("ok", true).put("status", code).put("headers", headers)
+                        .put("url", parsed.protocol + "://" + parsed.host)
+                } catch (e: Exception) {
+                    payload.put("ok", false).put("error", e.message ?: "HTTPS header check ব্যর্থ হয়েছে")
+                } finally { connection?.disconnect() }
+                val quoted = JSONObject.quote(payload.toString())
+                web.post { web.evaluateJavascript("window.nexusHeaderAuditResult($quoted)", null) }
+            }
+        }
+
         @JavascriptInterface fun loadIntelFeed() {
             io.execute {
                 val items = org.json.JSONArray()

@@ -2,6 +2,7 @@ package com.cybernexus.os
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -117,16 +118,30 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun openPhoneAction(kind: String, value: String) {
             runOnUiThread {
-                try {
-                    val intent = when (kind) {
-                        "dial" -> Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(value)))
-                        "sms" -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(value)))
-                        else -> Intent(Settings.ACTION_SETTINGS)
-                    }
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "এই কাজটি খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                val isDial = kind == "dial"
+                if (!isDial && kind != "sms") {
+                    Toast.makeText(this@MainActivity, "অনুমোদিত phone action নয়", Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
                 }
+                val title = if (isDial) "Dialer খুলবে?" else "SMS draft খুলবে?"
+                val message = if (isDial)
+                    "$value নম্বরটি Dialer-এ দেখানো হবে। কল নিজে থেকে করা হবে না।"
+                else "$value নম্বরে Messaging app-এ খসড়া খুলবে। বার্তা নিজে থেকে পাঠানো হবে না।"
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(title)
+                    .setMessage(message)
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("চালিয়ে যাও") { _, _ ->
+                        try {
+                            val intent = if (isDial)
+                                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(value)))
+                            else Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(value)))
+                            startActivity(intent)
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "এই কাজটি খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    .show()
             }
         }
 
@@ -153,7 +168,10 @@ class MainActivity : Activity() {
                 try {
                     val target = if (raw.startsWith("https://", true)) raw else "https://$raw"
                     val parsed = URL(target)
-                    require(parsed.protocol.equals("https", true) && parsed.userInfo == null) { "শুধু public HTTPS domain ব্যবহার করো।" }
+                    require(parsed.protocol.equals("https", true) && parsed.userInfo == null &&
+                        (parsed.port == -1 || parsed.port == 443) && parsed.host.contains(".")) {
+                        "শুধু public HTTPS domain-এর standard port 443 ব্যবহার করো।"
+                    }
                     val addresses = InetAddress.getAllByName(parsed.host)
                     require(addresses.isNotEmpty() && addresses.none {
                         it.isAnyLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress ||

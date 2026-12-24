@@ -13,12 +13,12 @@ Android app foundation for a personal AI command-center concept.
 - Dialer and SMS composer launch only after an in-app confirmation; the app does not place calls or send messages automatically.
 - Accessibility service is declared as a privacy-first foundation. It is opt-in and currently does not read screen text, inspect node trees, click, gesture, capture screens, or transmit accessibility data.
 - Live Intelligence fetches the public CISA all-advisories RSS feed, checks HTTP status and response size, parses RSS/Atom entries, and only presents HTTPS links on www.cisa.gov. Feed availability depends on network access.
-- Nexus AI currently includes a limited rule-based offline helper and a device RAM/API/ABI profile check. No LLM model is downloaded or installed yet.
+- Nexus AI integrates LiteRT-LM 0.21.0 with the Apache-2.0 Qwen3-0.6B dynamic-INT4 model. The optional in-app download writes to private `filesDir`, shows byte progress, checks server-reported and actual file size, checks free storage, supports cancellation, and never bundles the model in the APK. Inference uses the CPU backend on a background single-thread executor; actual speed and memory must still be measured on a physical device. A limited rule-based offline helper remains as a fallback.
 - Report Center exports the local activity log as a text file.
 - Network and device information are read from Android at runtime; no fabricated threat metrics.
 
 ## On-device AI feasibility
-Google LiteRT-LM supports Android API 24+; Android 11 (API 30) meets that OS baseline. A candidate is LiteRT Community Qwen3-0.6B, Apache-2.0 licensed, with a 328 MiB dynamic-INT4 model artifact; actual memory and speed depend heavily on device and backend. The model is not bundled in the APK and is not downloaded automatically. Device-profile output is not an inference benchmark; real inference testing still requires an explicit model download and a physical-device test.
+Google LiteRT-LM supports Android API 24+; this app now targets minSdk 24 and Android 11 (API 30) meets that OS baseline. The selected LiteRT Community Qwen3-0.6B dynamic-INT4 artifact is Apache-2.0 licensed and listed at 328 MiB. The app downloads it only after an in-app confirmation, stores it privately outside the APK, and loads it with the CPU backend. The app checks available RAM before loading; low available RAM blocks model initialization. Reported peak memory on other devices is not a guarantee for this phone. Physical-device inference testing is still required.
 
 ## Android 11 validation
 GitHub Actions builds the APK and runs an Android 11 (API 30) emulator install/launch smoke test. It also checks that the public CISA feed returns parseable XML. Emulator success does not prove performance on every physical Android 11 device.

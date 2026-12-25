@@ -459,7 +459,7 @@ class MainActivity : Activity() {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { web.evaluateJavascript("window.nexusListening(false)", null) }
             override fun onError(error: Int) {
-                web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult('ভয়েস শনাক্ত করা যায়নি। আবার চেষ্টা করো।')", null)
+                web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceError(" + error + ")", null)
             }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()

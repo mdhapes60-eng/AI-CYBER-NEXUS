@@ -53,7 +53,7 @@
 <section class="hero"><div class="side"><div class="panel"><div class="glyph">⬡</div><div class="label">SYSTEM STATUS</div><div class="value" id="status">READY</div><div class="tiny">Local interface active</div></div><div class="panel"><div class="glyph">◉</div><div class="label">NETWORK</div><div class="value" id="network">CHECKING</div><div class="tiny" id="networkHint">Connection status</div></div><div class="panel"><div class="glyph">✺</div><div class="label">AI MODE</div><div class="value">LOCAL MODE</div><div class="tiny">No cloud AI linked</div></div></div>
 <div class="avatarStage"><div class="stageHalo"></div><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="avatarFigure" aria-label="Nexus holographic female avatar"><div class="hairBack"></div><div class="shoulders"></div><div class="neck"></div><div class="face"><i class="eye left"></i><i class="eye right"></i><i class="nose"></i><i class="mouth"></i></div><div class="hairFront"></div><div class="collar"></div></div><div class="core"></div><div class="coreText">NEXUS CORE • JARVIS EDITION</div></div>
 <div class="side"><div class="panel" onclick="openModule('LIVE INTELLIGENCE')"><div class="glyph">▥</div><div class="label">LIVE INTELLIGENCE</div><div class="value" id="intelStatus" style="color:#ffcf63">TAP TO LOAD</div><div class="tiny">Public CISA advisories</div></div><div class="panel"><div class="glyph">▤</div><div class="label">QUICK INFO</div><div class="tiny" id="deviceInfo">Reading device status…</div></div></div></section>
-<section class="speech" id="speech"><div class="speechHint">TAP TO SPEAK<br>বাংলা voice command</div><button class="mic" onclick="startVoice()" aria-label="Start voice input">🎙</button><div class="listen" id="listen">● STANDBY</div></section>
+<section class="speech" id="speech"><div class="speechHint">TAP TO SPEAK<br>বাংলা voice command</div><button class="mic" onclick="startVoice()" aria-label="Start live voice conversation">🎙</button><button class="closeBtn" onclick="stopVoiceConversation()" aria-label="Stop live voice conversation">■</button><div class="listen" id="listen">● STANDBY</div></section>
 <section class="modules"><button class="tile" onclick="openModule('NEXUS AI')"><span class="ico">🧠</span><span><strong>NEXUS AI</strong><small>Chat • Notes • Ideas</small></span></button><button class="tile" onclick="openModule('CYBER LAB')"><span class="ico">⬡</span><span><strong>CYBER LAB</strong><small>Authorized audit prep</small></span></button><button class="tile" onclick="openModule('PHONE AGENT')"><span class="ico">▣</span><span><strong>PHONE AGENT</strong><small>Android quick settings</small></span></button><button class="tile" onclick="openModule('AUTO AGENT')"><span class="ico">⚙</span><span><strong>AUTO AGENT</strong><small>Task planning</small></span></button><button class="tile" onclick="openModule('NEXUS VAULT')"><span class="ico">▣</span><span><strong>NEXUS VAULT</strong><small>Local notes</small></span></button><button class="tile" onclick="openModule('REPORT CENTER')"><span class="ico">▤</span><span><strong>REPORT CENTER</strong><small>Local activity log</small></span></button></section>
 <nav class="nav"><button onclick="openNav('HOME')"><span>⌂</span>Home</button><button onclick="openNav('TOOLS')"><span>⚒</span>Tools</button><button onclick="openNav('SECURITY')"><span>⬡</span>Security</button><button class="center" onclick="startVoice()"><span>Ⓝ</span>NEXUS</button><button onclick="openNav('SETTINGS')"><span>⚙</span>Settings</button><button onclick="openNav('HELP')"><span>?</span>Help</button><button onclick="openNav('MORE')"><span>▦</span>More</button></nav>
 <div class="toast" id="toast"></div><div class="modalShade" id="modalShade" onclick="if(event.target===this)closeModule()"><section class="modal" role="dialog" aria-modal="true"><div class="modalHead"><strong id="modalTitle">NEXUS</strong><button class="closeBtn" onclick="closeModule()">CLOSE ✕</button></div><div id="modalBody"></div></section></div></main>
@@ -93,7 +93,7 @@ function saveJarvisMemory(){
  if(!value)return toast('যে তথ্য মনে রাখতে হবে সেটি লিখো');
  if(window.NexusAndroid){NexusAndroid.saveMemory(value);if(el)el.value=''}else toast('Local memory unavailable');
 }
-window.nexusMemorySaved=(ok,msg)=>{if($('memoryStatus'))$('memoryStatus').textContent=msg;toast(msg);renderJarvisMemories()};
+window.nexusMemorySaved=(ok,msg)=>{if($('memoryStatus'))$('memoryStatus').textContent=msg;toast(msg);renderJarvisMemories();if(voiceConversationActive)speakText(msg)};
 window.nexusMemoryDeleted=()=>{toast('Memory মুছে ফেলা হয়েছে');renderJarvisMemories()};
 function renderJarvisMemories(){
  const host=$('memoryList');if(!host)return;
@@ -142,6 +142,7 @@ function checkOnDeviceAI(){
     box.innerHTML='<b>Android '+escapeHtml(d.android)+' • API '+d.sdk+'</b><br>Total RAM: '+d.totalRamMb+' MB<br>Available RAM: '+d.availableRamMb+' MB<br>Low-memory flag: '+(d.lowMemory?'Yes':'No')+'<br>CPU ABI: '+escapeHtml((d.abis||[]).join(', '))+'<p class="hint">'+(apiOk?'Android API baseline is compatible with current LiteRT-LM Android minimum API 24.':'Android API is below LiteRT-LM minimum API 24.')+' '+(ramOk?'4 GB+ RAM baseline detected; real model performance still requires an on-device inference test.':'Under 4 GB RAM detected; a large language model may be slow or unstable.')+' No model is installed or downloaded in this build; this is a hardware profile only.</p>';
   }catch(e){box.textContent='Device profile could not be read.';}
 }
+let jarvisModelReady=false,queuedVoicePrompt=null,voiceConversationActive=false,voiceAnswerMode=false,voiceAnswerBuffer='';
 function loadOnDeviceModel(){
   if(window.NexusAndroid){$('modelStatus').textContent='APK-তে থাকা মডেল প্রস্তুত হচ্ছে…';NexusAndroid.loadOnDeviceModel()}
 }
@@ -150,15 +151,42 @@ function sendOnDevicePrompt(){
   if(!window.NexusAndroid)return toast('Android bridge unavailable');
   $('modelAnswer').textContent='উত্তর তৈরি হচ্ছে…';NexusAndroid.sendOnDevicePrompt(q);
 }
+function askByVoice(q){
+ if(!window.NexusAndroid)return toast('Android bridge unavailable');
+ openModule('NEXUS AI');$('modelPrompt').value=q;$('modelAnswer').textContent='তোমার কথা বুঝে উত্তর তৈরি হচ্ছে…';
+ voiceAnswerMode=true;voiceAnswerBuffer='';
+ if(jarvisModelReady)NexusAndroid.sendOnDevicePrompt(q);
+ else{queuedVoicePrompt=q;loadOnDeviceModel()}
+}
+function startVoice(){voiceConversationActive=true;if(window.NexusAndroid)NexusAndroid.startVoice();else toast('Voice input unavailable')}
+function stopVoiceConversation(){voiceConversationActive=false;if(window.NexusAndroid)NexusAndroid.stopVoice();$('listen').textContent='● STOPPED'}
+window.nexusConversationStopped=()=>{$('screen').classList.remove('listening');$('listen').textContent='● STOPPED';voiceConversationActive=false}
+window.nexusTtsComplete=()=>{if(voiceConversationActive&&window.NexusAndroid)setTimeout(()=>{if(voiceConversationActive)NexusAndroid.startVoice()},280)}
 window.nexusModelStatus=s=>{if($('modelStatus'))$('modelStatus').textContent=s}
 window.nexusModelProgress=(copied,total)=>{
   const mb=n=>(n/1048576).toFixed(1);
   if($('modelStatus'))$('modelStatus').textContent='প্রথমবার মডেল কপি হচ্ছে: '+mb(copied)+' MB';
 }
-window.nexusModelReady=()=>{if($('modelStatus'))$('modelStatus').textContent='মডেল প্রস্তুত • CPU backend • সম্পূর্ণ on-device inference';toast('On-device AI ready')}
-window.nexusModelChunk=t=>{if($('modelAnswer')){if($('modelAnswer').textContent==='উত্তর তৈরি হচ্ছে…')$('modelAnswer').textContent='';$('modelAnswer').textContent+=t}}
-window.nexusModelComplete=()=>{if($('modelStatus'))$('modelStatus').textContent='AI উত্তর সম্পন্ন • মডেল ফোনেই চলছে'}
-window.nexusModelError=e=>{if($('modelStatus'))$('modelStatus').textContent='সমস্যা: '+e;if($('modelAnswer')&&$('modelAnswer').textContent==='উত্তর তৈরি হচ্ছে…')$('modelAnswer').textContent=e;toast('On-device AI error')}
+window.nexusModelReady=()=>{
+ jarvisModelReady=true;
+ if($('modelStatus'))$('modelStatus').textContent='মডেল প্রস্তুত • CPU backend • সম্পূর্ণ on-device inference';
+ toast('On-device AI ready');
+ if(queuedVoicePrompt){const q=queuedVoicePrompt;queuedVoicePrompt=null;NexusAndroid.sendOnDevicePrompt(q)}
+}
+window.nexusModelChunk=t=>{
+ if($('modelAnswer')){if($('modelAnswer').textContent==='উত্তর তৈরি হচ্ছে…'||$('modelAnswer').textContent==='তোমার কথা বুঝে উত্তর তৈরি হচ্ছে…')$('modelAnswer').textContent='';$('modelAnswer').textContent+=t}
+ if(voiceAnswerMode)voiceAnswerBuffer+=t;
+}
+window.nexusModelComplete=()=>{
+ if($('modelStatus'))$('modelStatus').textContent='AI উত্তর সম্পন্ন • মডেল ফোনেই চলছে';
+ if(voiceAnswerMode){voiceAnswerMode=false;if(voiceAnswerBuffer.trim())speakText(voiceAnswerBuffer.trim());else if(voiceConversationActive)NexusAndroid.startVoice()}
+}
+window.nexusModelError=e=>{
+ jarvisModelReady=false;queuedVoicePrompt=null;voiceAnswerMode=false;
+ if($('modelStatus'))$('modelStatus').textContent='সমস্যা: '+e;
+ if($('modelAnswer')&&($('modelAnswer').textContent==='উত্তর তৈরি হচ্ছে…'||$('modelAnswer').textContent==='তোমার কথা বুঝে উত্তর তৈরি হচ্ছে…'))$('modelAnswer').textContent=e;
+ toast('On-device AI error');if(voiceConversationActive)speakText('দুঃখিত, এই মুহূর্তে স্থানীয় AI চালু করা যাচ্ছে না। '+e);
+}
 function refreshAccessibilityState(){
   const box=$('accessibilityState');if(!box||!window.NexusAndroid)return;
   try{const enabled=NexusAndroid.isAccessibilityEnabled();box.textContent=enabled?'Accessibility service enabled (privacy-first no-op; no screen access).':'Accessibility service disabled (recommended until interactive actions are implemented).';}
@@ -175,7 +203,7 @@ function speakText(t){if(window.NexusAndroid&&t)NexusAndroid.speak(t)}
 function openNav(n){if(n==='HOME'){closeModule();return}if(n==='TOOLS')return openModule('AUTO AGENT');if(n==='SECURITY')return openModule('CYBER LAB');if(n==='SETTINGS')return openModule('SETTINGS');if(n==='HELP')return openModule('HELP');if(n==='MORE')return openModule('MORE');openModule('REPORT CENTER')}
 function startVoice(){if(window.NexusAndroid)NexusAndroid.startVoice();else toast('Voice input unavailable')}
 window.nexusListening=v=>{$('screen').classList.toggle('listening',v);$('listen').textContent=v?'● LISTENING':'● STANDBY';$('status').textContent=v?'LISTENING':'READY'}
-window.nexusVoiceResult=t=>{$('listen').textContent='● RECEIVED';toast('তুমি বলেছ: '+t);let q=t.toLowerCase();if(/মনে রেখো|মনে রাখবে|remember that|save this memory/.test(q)){let fact=t.replace(/মনে রেখো|মনে রাখবে|remember that|save this memory/ig,'').trim();if(window.NexusAndroid)NexusAndroid.saveMemory(fact);return}if(/কি কি মনে রেখেছ|কী মনে রেখেছ|show memories|আমার সম্পর্কে কী মনে আছে/.test(q)){openModule('NEXUS VAULT');window.NexusAndroid&&NexusAndroid.speak('তোমার সংরক্ষিত Memory দেখাচ্ছি।');return}if(/রিমাইন্ডার|মনে করিয়ে দিও|মনে করিয়ে দেবে|remind me/.test(q)){openModule('AUTO AGENT');window.NexusAndroid&&NexusAndroid.speak('রিমাইন্ডার তৈরি করার জায়গা খুলেছি। কাজের সময় নির্ধারণ করে Schedule করো।');return}if(/তোমার (মালিক|নির্মাতা|স্রষ্টা)|কে তোমাকে তৈরি|নাঈম ভাই কে|owner|creator|who made you|who created you/.test(q)){openCreatorProfile(/বিস্তারিত|detail|সম্পূর্ণ|পুরো/.test(q),true);return}let rules=[[/ভল্ট|vault|নোট/,'NEXUS VAULT'],[/সাইবার|নিরাপত্তা|cyber lab/,'CYBER LAB'],[/ফোন|সেটিংস|phone agent|wifi|ওয়াই.?ফাই/,'PHONE AGENT'],[/পরিকল্পনা|কাজের প্ল্যান|auto agent/,'AUTO AGENT'],[/রিপোর্ট|report/,'REPORT CENTER'],[/সাহায্য|help/,'HELP'],[/সেটিংস|settings/,'SETTINGS']];for(let [re,n] of rules)if(re.test(q)){openModule(n);return}openModule('NEXUS AI');$('aiText')&&($('aiText').value=t)}
+window.nexusVoiceResult=t=>{$('listen').textContent='● RECEIVED';toast('তুমি বলেছ: '+t);let q=t.toLowerCase();if(/মনে রেখো|মনে রাখবে|remember that|save this memory/.test(q)){let fact=t.replace(/মনে রেখো|মনে রাখবে|remember that|save this memory/ig,'').trim();if(window.NexusAndroid)NexusAndroid.saveMemory(fact);return}if(/কি কি মনে রেখেছ|কী মনে রেখেছ|show memories|আমার সম্পর্কে কী মনে আছে/.test(q)){openModule('NEXUS VAULT');window.NexusAndroid&&NexusAndroid.speak('তোমার সংরক্ষিত Memory দেখাচ্ছি।');return}if(/রিমাইন্ডার|মনে করিয়ে দিও|মনে করিয়ে দেবে|remind me/.test(q)){openModule('AUTO AGENT');window.NexusAndroid&&NexusAndroid.speak('রিমাইন্ডার তৈরি করার জায়গা খুলেছি। কাজের সময় নির্ধারণ করে Schedule করো।');return}if(/তোমার (মালিক|নির্মাতা|স্রষ্টা)|কে তোমাকে তৈরি|নাঈম ভাই কে|owner|creator|who made you|who created you/.test(q)){openCreatorProfile(/বিস্তারিত|detail|সম্পূর্ণ|পুরো/.test(q),true);return}let rules=[[/ভল্ট|vault|নোট/,'NEXUS VAULT'],[/সাইবার|নিরাপত্তা|cyber lab/,'CYBER LAB'],[/ফোন|সেটিংস|phone agent|wifi|ওয়াই.?ফাই/,'PHONE AGENT'],[/পরিকল্পনা|কাজের প্ল্যান|auto agent/,'AUTO AGENT'],[/রিপোর্ট|report/,'REPORT CENTER'],[/সাহায্য|help/,'HELP'],[/সেটিংস|settings/,'SETTINGS']];for(let [re,n] of rules)if(re.test(q)){openModule(n);if(window.NexusAndroid)NexusAndroid.speak(n+' খুলছি।');return}askByVoice(t)}
 function refreshDeviceStatus(){let d=getDeviceData();$('deviceInfo').textContent=d.model+' • Android '+d.android+' • Battery '+(d.battery>=0?d.battery+'%':'—');$('network').textContent=d.network.toUpperCase();$('networkHint').textContent=d.charging?'Charging':'Live device network state'}
 refreshDeviceStatus();window.addEventListener('online',refreshDeviceStatus);window.addEventListener('offline',refreshDeviceStatus);
 </script></main></body></html>

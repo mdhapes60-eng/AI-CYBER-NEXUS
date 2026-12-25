@@ -46,7 +46,7 @@ Build a local-first, voice-first personal AI command center that goes beyond the
 
 ### 4. ACTION
 - Tool/intent planner with allowlisted Android actions.
-- Accessibility automation only for user-authorized, visible, user-directed actions and subject to Android/app restrictions.
+- Initial implementation: opt-in visible screen text reading (password nodes excluded), scrolling, launcher app opening, and confirmed tap/text-entry actions. It does not keep background screen history or capture screenshots. Expand only with user-authorized, visible actions and subject to Android/app restrictions.
 - Scheduled tasks via Android-supported scheduling and notifications; initial reminder implementation uses inexact AlarmManager delivery and reboot restoration. It reminds the user; it does not execute arbitrary actions silently. Background execution is not guaranteed at arbitrary times by Android.
 - Confirmation gates for calls, messages, purchases, deletion, account changes, and sensitive actions.
 - Action audit log and recoverable error handling.

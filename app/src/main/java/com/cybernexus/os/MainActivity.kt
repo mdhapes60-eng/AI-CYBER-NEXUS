@@ -130,6 +130,48 @@ class MainActivity : Activity() {
             }
         }
 
+        @JavascriptInterface fun saveMemory(fact: String) {
+            val clean = fact.trim().take(500)
+            if (clean.length < 3) {
+                web.post { web.evaluateJavascript("window.nexusMemorySaved(false,'খুব ছোট তথ্য সংরক্ষণ করা হয়নি')", null) }
+                return
+            }
+            val sensitive = Regex("(?i)(password|passcode|one.?time.?password|\\botp\\b|api.?key|secret|access.?token|\\bpin\\b|পাসওয়ার্ড|ওটিপি|গোপন কোড)")
+            if (sensitive.containsMatchIn(clean)) {
+                web.post { web.evaluateJavascript("window.nexusMemorySaved(false,'পাসওয়ার্ড, OTP বা গোপন কোড Memory-তে রাখা যাবে না')", null) }
+                return
+            }
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val old = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val item = JSONObject().put("id", System.currentTimeMillis().toString())
+                .put("fact", clean).put("createdAt", System.currentTimeMillis())
+            val updated = org.json.JSONArray()
+            updated.put(item)
+            for (i in 0 until old.length()) {
+                val existing = old.optJSONObject(i) ?: continue
+                if (!existing.optString("fact").equals(clean, true) && updated.length() < 200) updated.put(existing)
+            }
+            prefs.edit().putString("facts", updated.toString()).apply()
+            web.post { web.evaluateJavascript("window.nexusMemorySaved(true,'তথ্যটি এই ফোনে JARVIS Memory-তে সংরক্ষিত হয়েছে')", null) }
+        }
+
+        @JavascriptInterface fun getMemories(): String {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            return prefs.getString("facts", "[]") ?: "[]"
+        }
+
+        @JavascriptInterface fun deleteMemory(id: String) {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val old = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val updated = org.json.JSONArray()
+            for (i in 0 until old.length()) {
+                val item = old.optJSONObject(i) ?: continue
+                if (item.optString("id") != id) updated.put(item)
+            }
+            prefs.edit().putString("facts", updated.toString()).apply()
+            web.post { web.evaluateJavascript("window.nexusMemoryDeleted()", null) }
+        }
+
         @JavascriptInterface fun getDeviceInfo(): String {
             val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -335,8 +377,18 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun sendOnDevicePrompt(prompt: String) {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val facts = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val memoryLines = mutableListOf<String>()
+            for (i in 0 until minOf(facts.length(), 20)) {
+                val fact = facts.optJSONObject(i)?.optString("fact").orEmpty()
+                if (fact.isNotBlank()) memoryLines.add("- " + fact)
+            }
+            val enrichedPrompt = if (memoryLines.isEmpty()) prompt else
+                "User-approved memory facts (may be outdated; ask if uncertain):\\n" +
+                memoryLines.joinToString("\\n") + "\\n\\nCurrent user message: " + prompt
             aiManager.sendMessage(
-                prompt,
+                enrichedPrompt,
                 onChunk = { chunk ->
                     web.post { web.evaluateJavascript("window.nexusModelChunk(" + JSONObject.quote(chunk) + ")", null) }
                 },

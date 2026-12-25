@@ -2,7 +2,7 @@ name: CYBER NEXUS OS Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, jarvis-edition-2027 ]
 jobs:
   build:
     runs-on: ubuntu-latest

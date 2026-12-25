@@ -169,6 +169,32 @@ class MainActivity : Activity() {
             web.post { web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "ফোনের নির্দেশ সম্পন্ন" else "Accessibility Service চালু নেই বা কাজটি সম্ভব হয়নি") + ")", null) }
         }
 
+        @JavascriptInterface fun openInstalledApp(appName: String) {
+            val query = appName.trim().lowercase(Locale.ROOT).take(80)
+            if (query.isBlank()) return
+            runOnUiThread {
+                try {
+                    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val matches = packageManager.queryIntentActivities(launcher, 0)
+                    val target = matches.firstOrNull { info ->
+                        val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                        info.activityInfo.packageName != packageName && label.contains(query)
+                    }
+                    if (target == null) {
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote("ইনস্টল করা অ্যাপ পাওয়া যায়নি: " + query) + ")", null)
+                    } else {
+                        val launch = packageManager.getLaunchIntentForPackage(target.activityInfo.packageName)
+                        if (launch != null) {
+                            startActivity(launch)
+                            web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(target.loadLabel(packageManager).toString() + " খুলছি") + ")", null)
+                        }
+                    }
+                } catch (e: Exception) {
+                    web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote("অ্যাপ খোলা যায়নি: " + (e.message ?: "unknown error")) + ")", null)
+                }
+            }
+        }
+
         @JavascriptInterface fun getAiDeviceProfile(): String {
             val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
             val memory = ActivityManager.MemoryInfo()

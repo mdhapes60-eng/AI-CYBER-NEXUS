@@ -108,7 +108,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Accessibility privacy notice")
-                    .setMessage("এই build-এর Accessibility service কোনো screen text পড়ে না, click/gesture করে না এবং কোনো তথ্য সংগ্রহ করে না। Android Settings খুলবে; enable করা ঐচ্ছিক।")
+                    .setMessage("Accessibility চালু করলে JARVIS কেবল তোমার স্পষ্ট নির্দেশে বর্তমানে দৃশ্যমান screen text পড়তে পারবে। কোনো screen history গোপনে জমা হবে না। Click ও text entry প্রতিবার তোমার confirmation ছাড়া হবে না। চালু করা ঐচ্ছিক।")
                     .setNegativeButton("বাতিল", null)
                     .setPositiveButton("Settings খুলুন") { _, _ ->
                         try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -116,6 +116,57 @@ class MainActivity : Activity() {
                     }
                     .show()
             }
+        }
+
+        @JavascriptInterface fun readCurrentScreen() {
+            val service = NexusAccessibilityService.instance
+            if (service == null) {
+                web.post { web.evaluateJavascript("window.nexusScreenRead('[]','Accessibility Service চালু নেই')", null) }
+                return
+            }
+            val payload = service.readVisibleText().toString()
+            web.post { web.evaluateJavascript("window.nexusScreenRead(" + JSONObject.quote(payload) + ",'')", null) }
+        }
+
+        @JavascriptInterface fun clickScreenItem(label: String) {
+            val clean = label.trim().take(100)
+            if (clean.isBlank()) return
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Confirm screen action")
+                    .setMessage("বর্তমান অ্যাপে “$clean” লেখা/বোতামে Tap করবে?")
+                    .setNegativeButton("না", null)
+                    .setPositiveButton("হ্যাঁ, Tap করো") { _, _ ->
+                        val ok = NexusAccessibilityService.instance?.clickByLabel(clean) == true
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "Tap সম্পন্ন হয়েছে" else "দৃশ্যমান Tap target পাওয়া যায়নি") + ")", null)
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun typeInFocusedField(value: String) {
+            val clean = value.take(2000)
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Confirm text entry")
+                    .setMessage("বর্তমান অ্যাপের নির্বাচিত input field-এ এই লেখা বসাবে?\\n\\n" + clean.take(350))
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("লিখে দাও") { _, _ ->
+                        val ok = NexusAccessibilityService.instance?.setFocusedText(clean) == true
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "লেখা বসানো হয়েছে; Send করা হয়নি" else "নির্বাচিত input field পাওয়া যায়নি") + ")", null)
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun scrollScreen(forward: Boolean) {
+            val ok = NexusAccessibilityService.instance?.scroll(forward) == true
+            web.post { web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "স্ক্রল করা হয়েছে" else "স্ক্রলযোগ্য অংশ পাওয়া যায়নি") + ")", null) }
+        }
+
+        @JavascriptInterface fun performGlobalAction(action: String) {
+            val ok = NexusAccessibilityService.instance?.global(action) == true
+            web.post { web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "ফোনের নির্দেশ সম্পন্ন" else "Accessibility Service চালু নেই বা কাজটি সম্ভব হয়নি") + ")", null) }
         }
 
         @JavascriptInterface fun getAiDeviceProfile(): String {

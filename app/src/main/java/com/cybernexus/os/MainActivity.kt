@@ -277,6 +277,20 @@ class MainActivity : Activity() {
             return prefs.getString("facts", "[]") ?: "[]"
         }
 
+        @JavascriptInterface fun clearConversationHistory() {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Clear local AI conversation history?")
+                    .setMessage("এই ফোনে সংরক্ষিত সাম্প্রতিক AI কথোপকথন মুছে যাবে। Long-Term Memory ও Vault Notes মুছবে না।")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("মুছে ফেলো") { _, _ ->
+                        aiManager.clearConversationHistory()
+                        web.evaluateJavascript("window.nexusChatHistoryCleared()", null)
+                    }
+                    .show()
+            }
+        }
+
         @JavascriptInterface fun deleteMemory(id: String) {
             val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
             val old = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }

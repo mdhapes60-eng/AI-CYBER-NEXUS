@@ -34,10 +34,11 @@ Build a local-first, voice-first personal AI command center that goes beyond the
 - Task/reminder memory with due time, recurrence, completion state, and notification policy.
 - Retrieval and summarization with provenance and timestamps.
 - User controls to inspect, correct, pause, export, and delete memories.
+- Initial implementation: explicit “মনে রেখো…” facts in app-private preferences, filtered for credentials/secrets and retrieved into local model prompts. Automatic inference from every conversation is not enabled.
 - Memory extraction must be selective; conversation is not automatically training data.
 
 ### 3. SENSES
-- Live speech recognition and TTS, with interruption/barge-in design.
+- Live speech recognition and TTS, with continuous turn-taking after spoken replies. Current implementation is push-to-talk / turn-based; tapping the mic interrupts TTS. Always-on wake-word and simultaneous hands-free barge-in remain future work.
 - Explicit camera session with visible active indicator and immediate pause.
 - On-device image/scene understanding where feasible.
 - Screen understanding and Accessibility node reading only after explicit Android permission and clear disclosure.
@@ -46,7 +47,7 @@ Build a local-first, voice-first personal AI command center that goes beyond the
 ### 4. ACTION
 - Tool/intent planner with allowlisted Android actions.
 - Accessibility automation only for user-authorized, visible, user-directed actions and subject to Android/app restrictions.
-- Scheduled tasks via Android-supported scheduling and notifications; background execution is not guaranteed at arbitrary times by Android.
+- Scheduled tasks via Android-supported scheduling and notifications; initial reminder implementation uses inexact AlarmManager delivery and reboot restoration. It reminds the user; it does not execute arbitrary actions silently. Background execution is not guaranteed at arbitrary times by Android.
 - Confirmation gates for calls, messages, purchases, deletion, account changes, and sensitive actions.
 - Action audit log and recoverable error handling.
 

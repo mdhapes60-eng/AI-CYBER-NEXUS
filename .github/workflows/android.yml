@@ -94,6 +94,5 @@ jobs:
             adb shell pidof com.cybernexus.os
             adb shell dumpsys package com.cybernexus.os | grep -q NexusAccessibilityService
             adb shell getprop ro.build.version.sdk | grep -q '^${{ matrix.api-level }}
-            if adb logcat -d -t 1200 | grep -E "FATAL EXCEPTION|AndroidRuntime"; then exit 1; fi
 
             if adb logcat -d -t 1200 | grep -E "FATAL EXCEPTION|AndroidRuntime"; then exit 1; fi

@@ -19,6 +19,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -58,6 +59,15 @@ class MainActivity : Activity() {
                 if (preferredVoice != null) engine.voice = preferredVoice
                 engine.setSpeechRate(0.96f)
                 engine.setPitch(1.08f)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) {
+                        web.post { web.evaluateJavascript("window.nexusTtsComplete()", null) }
+                    }
+                    override fun onError(utteranceId: String?) {
+                        web.post { web.evaluateJavascript("window.nexusTtsComplete()", null) }
+                    }
+                })
             }
         }
         web = WebView(this).apply {
@@ -123,6 +133,14 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun startVoice() { runOnUiThread { beginSpeech() } }
+
+        @JavascriptInterface fun stopVoice() {
+            runOnUiThread {
+                speech?.cancel()
+                tts?.stop()
+                web.evaluateJavascript("window.nexusConversationStopped()", null)
+            }
+        }
 
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
@@ -431,6 +449,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
             return
         }
+        tts?.stop()
         speech?.destroy()
         speech = SpeechRecognizer.createSpeechRecognizer(this)
         speech?.setRecognitionListener(object : RecognitionListener {

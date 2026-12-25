@@ -6,6 +6,7 @@ Android app foundation for a personal AI command-center concept.
 - JARVIS 2027 dashboard refresh: layered glass panels, animated holographic core, multi-axis energy rings, and a CSS-built holographic female-avatar illustration. This is not yet a rigged 3D character or real-time 3D scene.
 - Bengali (Bangladesh) speech recognition through Android SpeechRecognizer, subject to the device speech service and microphone permission.
 - Bengali text-to-speech using the installed Android TTS engine; the app prefers an available Bengali voice whose name suggests a feminine voice, then falls back to another Bengali voice. Actual naturalness and gender depend on installed TTS voices.
+- Voice-first local AI turn-taking: one-shot Bengali SpeechRecognizer input is sent to the bundled local model; the answer is spoken, then listening can resume. Tapping the microphone interrupts current TTS; there is no always-on wake word or simultaneous hands-free barge-in yet.
 - Voice shortcuts to open the app's local workspaces.
 - Local Vault notes, task-plan drafts, and activity history stored in WebView local storage.
 - Cyber Lab: DNS lookup and passive HTTPS response-header inspection for public domains; non-standard ports, private/local IP results, and non-HTTPS targets are rejected. This is not a vulnerability scanner.
@@ -16,6 +17,8 @@ Android app foundation for a personal AI command-center concept.
 - Nexus AI integrates LiteRT-LM 0.21.0 with the Apache-2.0 Qwen3-0.6B dynamic-INT4 model. GitHub Actions fetches the model during the build and bundles it as an uncompressed APK asset; the model is not stored in the source repository. On first initialization, the app copies it into private `filesDir` because LiteRT-LM requires a filesystem path. This makes the APK roughly 328 MiB larger and requires additional app storage. Inference uses the CPU backend on a background single-thread executor; actual speed and memory must still be measured on a physical device. A limited rule-based offline helper remains as a fallback.
 - Report Center exports the local activity log as a text file.
 - Owner/creator profile is publicly viewable on request inside the app, with the owner-approved short and detailed biography. Public biography is informational only and never grants owner/admin access.
+- Local JARVIS Memory: users can explicitly say “মনে রেখো…” or enter a fact in Nexus Vault. Approved facts are stored in app-private preferences, can be viewed/deleted, and are added to subsequent on-device AI prompts. Passwords, OTPs, API keys, and secrets are rejected. This is selective memory, not automatic model training or indiscriminate recording.
+- Time-based reminder notifications: users can schedule a reminder with a date/time in Auto Agent; pending reminders are restored after reboot. Android may delay inexact alarms under battery/Doze policy; reminders notify the user and do not silently execute arbitrary phone actions.
 - Premium NEXUS CORE adaptive launcher icon with layered shield, orbital rings, luminous core, and Android monochrome icon support.
 - Network and device information are read from Android at runtime; no fabricated threat metrics.
 

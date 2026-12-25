@@ -19,6 +19,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -47,7 +48,27 @@ class MainActivity : Activity() {
         window.navigationBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("bn", "BD"))
+            if (status == TextToSpeech.SUCCESS) {
+                val engine = tts ?: return@TextToSpeech
+                val result = engine.setLanguage(Locale("bn", "BD"))
+                if (result < TextToSpeech.LANG_AVAILABLE) engine.setLanguage(Locale("bn", "IN"))
+                val bengaliVoices = engine.voices?.filter { it.locale.language == "bn" } ?: emptyList()
+                val preferredVoice = bengaliVoices.firstOrNull { voice ->
+                    Regex("female|woman|fem", RegexOption.IGNORE_CASE).containsMatchIn(voice.name)
+                } ?: bengaliVoices.firstOrNull()
+                if (preferredVoice != null) engine.voice = preferredVoice
+                engine.setSpeechRate(0.96f)
+                engine.setPitch(1.08f)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) {
+                        web.post { web.evaluateJavascript("window.nexusTtsComplete()", null) }
+                    }
+                    override fun onError(utteranceId: String?) {
+                        web.post { web.evaluateJavascript("window.nexusTtsComplete()", null) }
+                    }
+                })
+            }
         }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -59,7 +80,15 @@ class MainActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                    return url == null || !url.startsWith("file:///android_asset/")
+                    if (url == null || url.startsWith("file:///android_asset/")) return false
+                    try {
+                        val uri = Uri.parse(url)
+                        val action = if (uri.scheme == "mailto") Intent.ACTION_SENDTO else Intent.ACTION_VIEW
+                        startActivity(Intent(action, uri))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "লিংক খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                    }
+                    return true
                 }
             }
             addJavascriptInterface(Bridge(), "NexusAndroid")
@@ -79,13 +108,90 @@ class MainActivity : Activity() {
             runOnUiThread {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle("Accessibility privacy notice")
-                    .setMessage("এই build-এর Accessibility service কোনো screen text পড়ে না, click/gesture করে না এবং কোনো তথ্য সংগ্রহ করে না। Android Settings খুলবে; enable করা ঐচ্ছিক।")
+                    .setMessage("Accessibility চালু করলে JARVIS কেবল তোমার স্পষ্ট নির্দেশে বর্তমানে দৃশ্যমান screen text পড়তে পারবে। কোনো screen history গোপনে জমা হবে না। Click ও text entry প্রতিবার তোমার confirmation ছাড়া হবে না। চালু করা ঐচ্ছিক।")
                     .setNegativeButton("বাতিল", null)
                     .setPositiveButton("Settings খুলুন") { _, _ ->
                         try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                         catch (_: Exception) { Toast.makeText(this@MainActivity, "Accessibility Settings খোলা যায়নি", Toast.LENGTH_SHORT).show() }
                     }
                     .show()
+            }
+        }
+
+        @JavascriptInterface fun readCurrentScreen() {
+            val service = NexusAccessibilityService.instance
+            if (service == null) {
+                web.post { web.evaluateJavascript("window.nexusScreenRead('[]','Accessibility Service চালু নেই')", null) }
+                return
+            }
+            val payload = service.readVisibleText().toString()
+            web.post { web.evaluateJavascript("window.nexusScreenRead(" + JSONObject.quote(payload) + ",'')", null) }
+        }
+
+        @JavascriptInterface fun clickScreenItem(label: String) {
+            val clean = label.trim().take(100)
+            if (clean.isBlank()) return
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Confirm screen action")
+                    .setMessage("বর্তমান অ্যাপে “$clean” লেখা/বোতামে Tap করবে?")
+                    .setNegativeButton("না", null)
+                    .setPositiveButton("হ্যাঁ, Tap করো") { _, _ ->
+                        val ok = NexusAccessibilityService.instance?.clickByLabel(clean) == true
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "Tap সম্পন্ন হয়েছে" else "দৃশ্যমান Tap target পাওয়া যায়নি") + ")", null)
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun typeInFocusedField(value: String) {
+            val clean = value.take(2000)
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Confirm text entry")
+                    .setMessage("বর্তমান অ্যাপের নির্বাচিত input field-এ এই লেখা বসাবে?\\n\\n" + clean.take(350))
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("লিখে দাও") { _, _ ->
+                        val ok = NexusAccessibilityService.instance?.setFocusedText(clean) == true
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "লেখা বসানো হয়েছে; Send করা হয়নি" else "নির্বাচিত input field পাওয়া যায়নি") + ")", null)
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun scrollScreen(forward: Boolean) {
+            val ok = NexusAccessibilityService.instance?.scroll(forward) == true
+            web.post { web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "স্ক্রল করা হয়েছে" else "স্ক্রলযোগ্য অংশ পাওয়া যায়নি") + ")", null) }
+        }
+
+        @JavascriptInterface fun performGlobalAction(action: String) {
+            val ok = NexusAccessibilityService.instance?.global(action) == true
+            web.post { web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "ফোনের নির্দেশ সম্পন্ন" else "Accessibility Service চালু নেই বা কাজটি সম্ভব হয়নি") + ")", null) }
+        }
+
+        @JavascriptInterface fun openInstalledApp(appName: String) {
+            val query = appName.trim().lowercase(Locale.ROOT).take(80)
+            if (query.isBlank()) return
+            runOnUiThread {
+                try {
+                    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val matches = packageManager.queryIntentActivities(launcher, 0)
+                    val target = matches.firstOrNull { info ->
+                        val label = info.loadLabel(packageManager).toString().lowercase(Locale.ROOT)
+                        info.activityInfo.packageName != packageName && label.contains(query)
+                    }
+                    if (target == null) {
+                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote("ইনস্টল করা অ্যাপ পাওয়া যায়নি: " + query) + ")", null)
+                    } else {
+                        val launch = packageManager.getLaunchIntentForPackage(target.activityInfo.packageName)
+                        if (launch != null) {
+                            startActivity(launch)
+                            web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(target.loadLabel(packageManager).toString() + " খুলছি") + ")", null)
+                        }
+                    }
+                } catch (e: Exception) {
+                    web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote("অ্যাপ খোলা যায়নি: " + (e.message ?: "unknown error")) + ")", null)
+                }
             }
         }
 
@@ -105,10 +211,114 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun startVoice() { runOnUiThread { beginSpeech() } }
 
+        @JavascriptInterface fun stopVoice() {
+            runOnUiThread {
+                speech?.cancel()
+                tts?.stop()
+                web.evaluateJavascript("window.nexusConversationStopped()", null)
+            }
+        }
+
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
-                if (text.isNotBlank()) tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
+                if (text.isNotBlank()) {
+                    val mode = getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
+                    val voice = when (mode) {
+                        "romantic" -> 1.02f to 0.92f
+                        "angry" -> 1.18f to 1.02f
+                        "funny" -> 1.14f to 1.04f
+                        "story" -> 0.98f to 0.90f
+                        "calm" -> 1.00f to 0.92f
+                        "developer" -> 1.00f to 0.98f
+                        else -> 1.08f to 0.96f
+                    }
+                    tts?.setPitch(voice.first)
+                    tts?.setSpeechRate(voice.second)
+                    tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
+                }
             }
+        }
+
+        @JavascriptInterface fun setPersonalityMode(mode: String) {
+            val allowed = setOf("friendly", "romantic", "angry", "funny", "story", "calm", "developer")
+            if (mode in allowed) getSharedPreferences("jarvis_personality", MODE_PRIVATE).edit().putString("mode", mode).apply()
+        }
+
+        @JavascriptInterface fun getPersonalityMode(): String =
+            getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
+
+        @JavascriptInterface fun saveMemory(fact: String) {
+            val clean = fact.trim().take(500)
+            if (clean.length < 3) {
+                web.post { web.evaluateJavascript("window.nexusMemorySaved(false,'খুব ছোট তথ্য সংরক্ষণ করা হয়নি')", null) }
+                return
+            }
+            val sensitive = Regex("(?i)(password|passcode|one.?time.?password|\\botp\\b|api.?key|secret|access.?token|\\bpin\\b|পাসওয়ার্ড|ওটিপি|গোপন কোড)")
+            if (sensitive.containsMatchIn(clean)) {
+                web.post { web.evaluateJavascript("window.nexusMemorySaved(false,'পাসওয়ার্ড, OTP বা গোপন কোড Memory-তে রাখা যাবে না')", null) }
+                return
+            }
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val old = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val item = JSONObject().put("id", System.currentTimeMillis().toString())
+                .put("fact", clean).put("createdAt", System.currentTimeMillis())
+            val updated = org.json.JSONArray()
+            updated.put(item)
+            for (i in 0 until old.length()) {
+                val existing = old.optJSONObject(i) ?: continue
+                if (!existing.optString("fact").equals(clean, true) && updated.length() < 200) updated.put(existing)
+            }
+            prefs.edit().putString("facts", updated.toString()).apply()
+            web.post { web.evaluateJavascript("window.nexusMemorySaved(true,'তথ্যটি এই ফোনে JARVIS Memory-তে সংরক্ষিত হয়েছে')", null) }
+        }
+
+        @JavascriptInterface fun getMemories(): String {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            return prefs.getString("facts", "[]") ?: "[]"
+        }
+
+        @JavascriptInterface fun clearConversationHistory() {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Clear local AI conversation history?")
+                    .setMessage("এই ফোনে সংরক্ষিত সাম্প্রতিক AI কথোপকথন মুছে যাবে। Long-Term Memory ও Vault Notes মুছবে না।")
+                    .setNegativeButton("বাতিল", null)
+                    .setPositiveButton("মুছে ফেলো") { _, _ ->
+                        aiManager.clearConversationHistory()
+                        web.evaluateJavascript("window.nexusChatHistoryCleared()", null)
+                    }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface fun deleteMemory(id: String) {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val old = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val updated = org.json.JSONArray()
+            for (i in 0 until old.length()) {
+                val item = old.optJSONObject(i) ?: continue
+                if (item.optString("id") != id) updated.put(item)
+            }
+            prefs.edit().putString("facts", updated.toString()).apply()
+            web.post { web.evaluateJavascript("window.nexusMemoryDeleted()", null) }
+        }
+
+        @JavascriptInterface fun scheduleReminder(title: String, triggerAtMillis: Long): Boolean {
+            if (title.isBlank() || triggerAtMillis <= System.currentTimeMillis() + 5000L) return false
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42) }
+                return false
+            }
+            val id = "jarvis-" + System.currentTimeMillis().toString()
+            JarvisReminderScheduler.schedule(this@MainActivity, id, title, triggerAtMillis)
+            return true
+        }
+
+        @JavascriptInterface fun getReminders(): String = JarvisReminderScheduler.all(this@MainActivity)
+
+        @JavascriptInterface fun cancelReminder(id: String) {
+            JarvisReminderScheduler.cancel(this@MainActivity, id)
+            web.post { web.evaluateJavascript("window.nexusRemindersChanged()", null) }
         }
 
         @JavascriptInterface fun getDeviceInfo(): String {
@@ -316,8 +526,28 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun sendOnDevicePrompt(prompt: String) {
+            val prefs = getSharedPreferences("jarvis_memory", MODE_PRIVATE)
+            val facts = try { org.json.JSONArray(prefs.getString("facts", "[]")) } catch (_: Exception) { org.json.JSONArray() }
+            val memoryLines = mutableListOf<String>()
+            for (i in 0 until minOf(facts.length(), 20)) {
+                val fact = facts.optJSONObject(i)?.optString("fact").orEmpty()
+                if (fact.isNotBlank()) memoryLines.add("- " + fact)
+            }
+            val mode = getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
+            val style = when (mode) {
+                "romantic" -> "Use gentle, affectionate, respectful romantic-roleplay wording; do not claim to be human or to have real feelings."
+                "angry" -> "Use a firm, energetic, dramatic tone without insults, threats, or abuse."
+                "funny" -> "Use light, friendly humor where appropriate."
+                "story" -> "Use immersive, expressive storytelling with natural pacing and rich detail."
+                "calm" -> "Use calm, patient, reassuring wording."
+                "developer" -> "Use precise technical explanations, steps, and code-oriented reasoning."
+                else -> "Use a warm, friendly, natural conversational style."
+            }
+            val memoryContext = if (memoryLines.isEmpty()) "" else
+                "User-approved memory facts (may be outdated; ask if uncertain):\\n" + memoryLines.joinToString("\\n") + "\\n"
+            val enrichedPrompt = "Conversation style: " + style + "\\n" + memoryContext + "\\nCurrent user message: " + prompt
             aiManager.sendMessage(
-                prompt,
+                enrichedPrompt,
                 onChunk = { chunk ->
                     web.post { web.evaluateJavascript("window.nexusModelChunk(" + JSONObject.quote(chunk) + ")", null) }
                 },
@@ -342,6 +572,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 41)
             return
         }
+        tts?.stop()
         speech?.destroy()
         speech = SpeechRecognizer.createSpeechRecognizer(this)
         speech?.setRecognitionListener(object : RecognitionListener {
@@ -351,7 +582,7 @@ class MainActivity : Activity() {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { web.evaluateJavascript("window.nexusListening(false)", null) }
             override fun onError(error: Int) {
-                web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult('ভয়েস শনাক্ত করা যায়নি। আবার চেষ্টা করো।')", null)
+                web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceError(" + error + ")", null)
             }
             override fun onResults(results: Bundle?) {
                 val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -373,6 +604,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) beginSpeech()
+        if (requestCode == 42) web.evaluateJavascript("window.nexusNotificationPermission(" + (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) + ")", null)
     }
 
     override fun onDestroy() {

@@ -1,8 +1,12 @@
 name: CYBER NEXUS OS Android Build
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, jarvis-edition-2027 ]
 jobs:
   build:
     runs-on: ubuntu-latest

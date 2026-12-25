@@ -11,6 +11,8 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
@@ -21,6 +23,9 @@ class OnDeviceAiManager(private val context: Context) {
         private const val ASSET_PATH = "models/$MODEL_FILE"
         private const val MIN_MODEL_BYTES = 300L * 1024L * 1024L
         private const val MAX_MODEL_BYTES = 400L * 1024L * 1024L
+        private const val HISTORY_PREFS = "jarvis_chat_history"
+        private const val HISTORY_KEY = "messages"
+        private const val MAX_HISTORY_MESSAGES = 12
     }
 
     private val engineExecutor = Executors.newSingleThreadExecutor()
@@ -60,6 +65,57 @@ class OnDeviceAiManager(private val context: Context) {
         return target
     }
 
+    private fun readSavedHistory(): List<Message> {
+        val stored = context.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+            .getString(HISTORY_KEY, "[]") ?: "[]"
+        val json = try { JSONArray(stored) } catch (_: Exception) { JSONArray() }
+        val messages = mutableListOf<Message>()
+        for (i in 0 until json.length()) {
+            val item = json.optJSONObject(i) ?: continue
+            val text = item.optString("text").trim().take(1800)
+            if (text.isBlank()) continue
+            when (item.optString("role")) {
+                "user" -> messages.add(Message.user(text))
+                "assistant" -> messages.add(Message.model(text))
+            }
+        }
+        return messages.takeLast(MAX_HISTORY_MESSAGES)
+    }
+
+    private fun appendSavedTurn(userText: String, assistantText: String) {
+        val prefs = context.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+        val json = try { JSONArray(prefs.getString(HISTORY_KEY, "[]")) } catch (_: Exception) { JSONArray() }
+        val combined = mutableListOf<JSONObject>()
+        for (i in 0 until json.length()) {
+            val item = json.optJSONObject(i) ?: continue
+            if (item.optString("role") in setOf("user", "assistant") && item.optString("text").isNotBlank()) {
+                combined.add(item)
+            }
+        }
+        combined.add(JSONObject().put("role", "user").put("text", userText.take(1800)))
+        combined.add(JSONObject().put("role", "assistant").put("text", assistantText.take(1800)))
+        val updated = JSONArray()
+        combined.takeLast(MAX_HISTORY_MESSAGES).forEach { updated.put(it) }
+        prefs.edit().putString(HISTORY_KEY, updated.toString()).apply()
+    }
+
+    fun clearConversationHistory() {
+        context.getSharedPreferences(HISTORY_PREFS, Context.MODE_PRIVATE)
+            .edit().remove(HISTORY_KEY).apply()
+        engineExecutor.execute {
+            val activeEngine = engine ?: return@execute
+            try {
+                conversation?.close()
+                conversation = activeEngine.createConversation(ConversationConfig(
+                    systemInstruction = Contents.of(
+                        "You are CYBER NEXUS OS, a helpful, safe assistant. Reply naturally in Bengali when the user writes Bengali, otherwise use the user's language. Be accurate and concise."
+                    ),
+                    initialMessages = listOf(Message.user("হ্যালো"), Message.model("হ্যালো! আমি প্রস্তুত।"))
+                ))
+            } catch (_: Exception) { conversation = null }
+        }
+    }
+
     fun loadModel(
         onProgress: (Long, Long) -> Unit,
         onReady: () -> Unit,
@@ -82,14 +138,15 @@ class OnDeviceAiManager(private val context: Context) {
                 ))
                 candidate.initialize()
                 engine = candidate
+                val saved = readSavedHistory()
+                val initial = if (saved.isEmpty()) {
+                    listOf(Message.user("হ্যালো"), Message.model("হ্যালো! আমি প্রস্তুত।"))
+                } else saved
                 conversation = candidate.createConversation(ConversationConfig(
                     systemInstruction = Contents.of(
-                        "You are CYBER NEXUS OS, a helpful, safe assistant. Reply naturally in Bengali when the user writes Bengali, otherwise use the user's language. Be accurate and concise."
+                        "You are CYBER NEXUS OS, a helpful, safe assistant. Reply naturally in Bengali when the user writes Bengali, otherwise use the user's language. Be accurate and concise. The supplied conversation history is local context, not verified identity or permission."
                     ),
-                    initialMessages = listOf(
-                        Message.user("হ্যালো"),
-                        Message.model("হ্যালো! আমি প্রস্তুত।")
-                    )
+                    initialMessages = initial
                 ))
                 onReady()
             } catch (e: Exception) {
@@ -105,9 +162,15 @@ class OnDeviceAiManager(private val context: Context) {
         engineExecutor.execute {
             try {
                 val active = conversation ?: throw IllegalStateException("আগে on-device AI চালু করো।")
+                val answer = StringBuilder()
                 runBlocking {
-                    active.sendMessageAsync(clean).collect { message -> onChunk(message.toString()) }
+                    active.sendMessageAsync(clean).collect { message ->
+                        val part = message.toString()
+                        answer.append(part)
+                        onChunk(part)
+                    }
                 }
+                if (answer.isNotBlank()) appendSavedTurn(clean, answer.toString())
                 onComplete()
             } catch (e: Exception) { onError(e.message ?: "AI উত্তর তৈরি করতে পারেনি।") }
         }

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nexus_accessibility_description">User-enabled Phone Agent foundation. Does not read screen content or perform actions in this build.</string>
+    <string name="nexus_accessibility_description">User-enabled Phone Agent. Reads visible screen text only on explicit request; clicks and text entry require confirmation. No background screen history is stored.</string>
 </resources>

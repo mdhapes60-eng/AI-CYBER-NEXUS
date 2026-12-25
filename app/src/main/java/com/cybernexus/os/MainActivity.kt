@@ -221,9 +221,31 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
-                if (text.isNotBlank()) tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
+                if (text.isNotBlank()) {
+                    val mode = getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
+                    val voice = when (mode) {
+                        "romantic" -> 1.02f to 0.92f
+                        "angry" -> 1.18f to 1.02f
+                        "funny" -> 1.14f to 1.04f
+                        "story" -> 0.98f to 0.90f
+                        "calm" -> 1.00f to 0.92f
+                        "developer" -> 1.00f to 0.98f
+                        else -> 1.08f to 0.96f
+                    }
+                    tts?.setPitch(voice.first)
+                    tts?.setSpeechRate(voice.second)
+                    tts?.speak(text.take(3000), TextToSpeech.QUEUE_FLUSH, null, "nexus-tts")
+                }
             }
         }
+
+        @JavascriptInterface fun setPersonalityMode(mode: String) {
+            val allowed = setOf("friendly", "romantic", "angry", "funny", "story", "calm", "developer")
+            if (mode in allowed) getSharedPreferences("jarvis_personality", MODE_PRIVATE).edit().putString("mode", mode).apply()
+        }
+
+        @JavascriptInterface fun getPersonalityMode(): String =
+            getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
 
         @JavascriptInterface fun saveMemory(fact: String) {
             val clean = fact.trim().take(500)
@@ -497,9 +519,19 @@ class MainActivity : Activity() {
                 val fact = facts.optJSONObject(i)?.optString("fact").orEmpty()
                 if (fact.isNotBlank()) memoryLines.add("- " + fact)
             }
-            val enrichedPrompt = if (memoryLines.isEmpty()) prompt else
-                "User-approved memory facts (may be outdated; ask if uncertain):\\n" +
-                memoryLines.joinToString("\\n") + "\\n\\nCurrent user message: " + prompt
+            val mode = getSharedPreferences("jarvis_personality", MODE_PRIVATE).getString("mode", "friendly") ?: "friendly"
+            val style = when (mode) {
+                "romantic" -> "Use gentle, affectionate, respectful romantic-roleplay wording; do not claim to be human or to have real feelings."
+                "angry" -> "Use a firm, energetic, dramatic tone without insults, threats, or abuse."
+                "funny" -> "Use light, friendly humor where appropriate."
+                "story" -> "Use immersive, expressive storytelling with natural pacing and rich detail."
+                "calm" -> "Use calm, patient, reassuring wording."
+                "developer" -> "Use precise technical explanations, steps, and code-oriented reasoning."
+                else -> "Use a warm, friendly, natural conversational style."
+            }
+            val memoryContext = if (memoryLines.isEmpty()) "" else
+                "User-approved memory facts (may be outdated; ask if uncertain):\\n" + memoryLines.joinToString("\\n") + "\\n"
+            val enrichedPrompt = "Conversation style: " + style + "\\n" + memoryContext + "\\nCurrent user message: " + prompt
             aiManager.sendMessage(
                 enrichedPrompt,
                 onChunk = { chunk ->

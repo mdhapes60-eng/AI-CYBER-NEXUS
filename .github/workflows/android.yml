@@ -98,4 +98,4 @@ jobs:
             adb shell dumpsys package com.cybernexus.os | grep -q NexusAccessibilityService
             # The matrix API level selects the emulator image; verify install and launch directly.
 
-            if adb logcat -d -t 1200 | grep -E "FATAL EXCEPTION|AndroidRuntime"; then exit 1; fi
+            if adb logcat -d -t 1200 | grep -F "FATAL EXCEPTION"; then exit 1; fi

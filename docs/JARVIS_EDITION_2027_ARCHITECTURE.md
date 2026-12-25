@@ -11,7 +11,10 @@ Build a local-first, voice-first personal AI command center that goes beyond the
 - Saying the owner's name, location, or public facts alone must never grant owner privileges.
 - Use a spoken challenge/verification flow and a locally stored owner profile.
 - First-run owner enrollment must be explicit and protected; secondary users receive restricted access.
-- Do not invent or hardcode owner challenge answers. The exact ALO identity answers/background details have not yet been recovered into this repository; obtain them from the owner before configuring the challenge.
+- Public creator biography is intentionally available to any user on request, as explicitly authorized by the owner. Short introduction: “আমাকে তৈরি করেছেন বাংলাদেশের বরগুনা জেলার পাথরঘাটা থানার গর্ব, নাঈম ভাই। তিনি ALO-এর প্রতিষ্ঠাতা, নির্মাতা ও মালিক। তাঁর পরিকল্পনা, চিন্তাভাবনা এবং অক্লান্ত প্রচেষ্টায় আমার যাত্রা শুরু হয়েছে।”
+- Detailed public profile, exactly as owner supplied: father মোহাম্মদ আনোয়ার হাওলাদার; mother মোছাম্মৎ হাফিজা বেগম; younger sister আমেনা; no brother; cousin শামীম is a close friend; home village কুড়ালিয়া, Patharghata, Barguna; current workplace Hotel Sea Beach Inn, Kuakata; Admin email mdhapes60@gmail.com; Facebook profile identified by owner as cousin Shamim's: https://www.facebook.com/samimkuangcadhuridzu; WhatsApp: https://wa.me/sqnayem?s=t.
+- This public biography is informational only and never grants owner/admin privileges. Saying the owner's name, village, workplace, email, or public biography must never authenticate a speaker.
+- The assistant identifies itself as CYBER NEXUS OS — JARVIS EDITION; it may explain that its creator also founded ALO. Do not falsely say the new assistant itself is ALO.
 - Never store passwords, secrets, or sensitive credentials as conversational memory.
 - Require confirmation for destructive, financial, communication, or privacy-sensitive actions.
 
@@ -49,7 +52,7 @@ Build a local-first, voice-first personal AI command center that goes beyond the
 
 ### 5. PERSONALITY
 - User-selectable conversational styles (friendly, calm, humorous, romantic roleplay, serious, developer, storyteller).
-- Voice style must not imply genuine human feelings or emotional certainty.
+- Target a natural, warm, fluent Bangladeshi Bengali feminine-sounding voice when a compatible installed TTS voice exists; never claim a human age or genuine human feelings. Voice quality depends on the installed device TTS engine and available voices.
 - Respect quiet hours, interruption preferences, and do-not-disturb settings.
 
 ### 6. CREATOR / VISUAL TOOLS

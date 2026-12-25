@@ -62,7 +62,7 @@ jobs:
           html = open("app/src/main/assets/index.html", encoding="utf-8").read()
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No inline JavaScript block found"
-          open("/tmp/nexus-dashboard.js", "w", encoding="utf-8").write("\\n".join(scripts))
+          open("/tmp/nexus-dashboard.js", "w", encoding="utf-8").write("\n".join(scripts))
           PY
           node --check /tmp/nexus-dashboard.js
       - name: Validate RSS parser and probe public CISA feed

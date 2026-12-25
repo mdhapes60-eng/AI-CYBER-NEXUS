@@ -47,7 +47,18 @@ class MainActivity : Activity() {
         window.navigationBarColor = android.graphics.Color.rgb(3, 9, 24)
         window.decorView.systemUiVisibility = 0
         tts = TextToSpeech(this) { status ->
-            if (status == TextToSpeech.SUCCESS) tts?.setLanguage(Locale("bn", "BD"))
+            if (status == TextToSpeech.SUCCESS) {
+                val engine = tts ?: return@TextToSpeech
+                val result = engine.setLanguage(Locale("bn", "BD"))
+                if (result < TextToSpeech.LANG_AVAILABLE) engine.setLanguage(Locale("bn", "IN"))
+                val bengaliVoices = engine.voices?.filter { it.locale.language == "bn" } ?: emptyList()
+                val preferredVoice = bengaliVoices.firstOrNull { voice ->
+                    Regex("female|woman|fem", RegexOption.IGNORE_CASE).containsMatchIn(voice.name)
+                } ?: bengaliVoices.firstOrNull()
+                if (preferredVoice != null) engine.voice = preferredVoice
+                engine.setSpeechRate(0.96f)
+                engine.setPitch(1.08f)
+            }
         }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -59,7 +70,15 @@ class MainActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                    return url == null || !url.startsWith("file:///android_asset/")
+                    if (url == null || url.startsWith("file:///android_asset/")) return false
+                    try {
+                        val uri = Uri.parse(url)
+                        val action = if (uri.scheme == "mailto") Intent.ACTION_SENDTO else Intent.ACTION_VIEW
+                        startActivity(Intent(action, uri))
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "লিংক খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                    }
+                    return true
                 }
             }
             addJavascriptInterface(Bridge(), "NexusAndroid")

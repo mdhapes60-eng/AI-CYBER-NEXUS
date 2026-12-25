@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "product": "CYBER NEXUS OS — JARVIS EDITION 2027",
+  "policy": "Only models with verified redistribution rights, exact revisions, checksums, Android runtime support, and acceptable on-device memory/performance may be bundled or downloaded.",
+  "current": [
+    {
+      "id": "qwen3-0.6b-litert",
+      "role": "primary_text_assistant",
+      "status": "bundled_in_current_apk",
+      "format": "litertlm",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/litert-community/Qwen3-0.6B",
+      "file": "Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+      "note": "Existing tested model; physical-device latency and memory still need measurement."
+    }
+  ],
+  "candidates": [
+    {
+      "id": "qwen-small-next",
+      "role": "primary_reasoning_candidate",
+      "model_family": "Qwen small open-weight family",
+      "status": "research_required",
+      "checks": [
+        "exact LiteRT-LM Android artifact",
+        "license and redistribution terms",
+        "Bengali quality",
+        "quantized file size",
+        "Android 11 RAM and latency"
+      ]
+    },
+    {
+      "id": "gemma-small",
+      "role": "conversation_or_multimodal_candidate",
+      "model_family": "Gemma family",
+      "status": "research_required",
+      "checks": [
+        "exact model card and terms",
+        "Android runtime compatibility",
+        "file size",
+        "RAM and thermal profile",
+        "Bengali quality"
+      ]
+    },
+    {
+      "id": "vision-specialist",
+      "role": "image_and_camera_understanding",
+      "status": "research_required",
+      "checks": [
+        "on-device vision support",
+        "camera frame latency",
+        "model size",
+        "privacy-preserving local execution",
+        "license"
+      ]
+    },
+    {
+      "id": "speech-specialist",
+      "role": "offline_bengali_asr",
+      "status": "research_required",
+      "checks": [
+        "Bengali recognition accuracy",
+        "streaming support",
+        "Android 11 compatibility",
+        "model size",
+        "license"
+      ]
+    },
+    {
+      "id": "embedding-model",
+      "role": "semantic_memory_retrieval",
+      "status": "research_required",
+      "checks": [
+        "Android embedding runtime",
+        "multilingual Bengali quality",
+        "model size",
+        "license"
+      ]
+    }
+  ],
+  "loading_policy": "Load one large generative model at a time on constrained devices. Specialist models should be lazy-loaded and released after use. Do not place multiple multi-gigabyte models in the base APK.",
+  "privacy": "Model inference should remain on-device whenever feasible. Network downloads require user-visible consent and checksum validation."
+}

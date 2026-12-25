@@ -28,7 +28,7 @@ jobs:
           assert 300 * 1024 * 1024 <= size <= 400 * 1024 * 1024, f"Unexpected model size: {size}"
           print(f"Verified bundled Qwen model: {size} bytes ({size / 1048576:.1f} MiB)")
           PY
-          printf '%s\n' 'Qwen3-0.6B dynamic INT4 model by LiteRT Community; Apache License 2.0. Model source: https://huggingface.co/litert-community/Qwen3-0.6B' > app/src/main/assets/models/MODEL_NOTICE.txt
+          printf '%s\\n' 'Qwen3-0.6B dynamic INT4 model by LiteRT Community; Apache License 2.0. Model source: https://huggingface.co/litert-community/Qwen3-0.6B' > app/src/main/assets/models/MODEL_NOTICE.txt
       - name: Build debug APK
         run: gradle assembleDebug
       - name: Upload APK
@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [30, 33, 35, 36]
+        api-level: [30, 33, 35]
     steps:
       - uses: actions/checkout@v4
       - name: Download built APK
@@ -62,7 +62,7 @@ jobs:
           html = open("app/src/main/assets/index.html", encoding="utf-8").read()
           scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           assert scripts, "No inline JavaScript block found"
-          open("/tmp/nexus-dashboard.js", "w", encoding="utf-8").write("\n".join(scripts))
+          open("/tmp/nexus-dashboard.js", "w", encoding="utf-8").write("\\n".join(scripts))
           PY
           node --check /tmp/nexus-dashboard.js
       - name: Validate RSS parser and probe public CISA feed

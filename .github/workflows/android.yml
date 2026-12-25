@@ -42,6 +42,8 @@ jobs:
     needs: build
     # Verify representative Android 11+ platform releases on hosted emulators.
     runs-on: ubuntu-24.04
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     strategy:
       fail-fast: false
       matrix:
@@ -86,6 +88,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -wipe-data
           script: |
             adb install -r app/build/outputs/apk/debug/app-debug.apk

@@ -172,6 +172,24 @@ class MainActivity : Activity() {
             web.post { web.evaluateJavascript("window.nexusMemoryDeleted()", null) }
         }
 
+        @JavascriptInterface fun scheduleReminder(title: String, triggerAtMillis: Long): Boolean {
+            if (title.isBlank() || triggerAtMillis <= System.currentTimeMillis() + 5000L) return false
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 42) }
+                return false
+            }
+            val id = "jarvis-" + System.currentTimeMillis().toString()
+            JarvisReminderScheduler.schedule(this@MainActivity, id, title, triggerAtMillis)
+            return true
+        }
+
+        @JavascriptInterface fun getReminders(): String = JarvisReminderScheduler.all(this@MainActivity)
+
+        @JavascriptInterface fun cancelReminder(id: String) {
+            JarvisReminderScheduler.cancel(this@MainActivity, id)
+            web.post { web.evaluateJavascript("window.nexusRemindersChanged()", null) }
+        }
+
         @JavascriptInterface fun getDeviceInfo(): String {
             val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -444,6 +462,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) beginSpeech()
+        if (requestCode == 42) web.evaluateJavascript("window.nexusNotificationPermission(" + (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) + ")", null)
     }
 
     override fun onDestroy() {

@@ -123,14 +123,25 @@ class OnDeviceAiManager(private val context: Context) {
     ) {
         engineExecutor.execute {
             try {
+                if (engine != null && conversation != null) {
+                    onReady()
+                    return@execute
+                }
+                closeEngine()
                 val modelFile = copyBundledModel(onProgress)
                 val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                 val memory = ActivityManager.MemoryInfo()
                 manager.getMemoryInfo(memory)
-                if (memory.availMem < 1400L * 1024L * 1024L) {
-                    throw IllegalStateException("এখন ফোনের খালি RAM কম। অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করো।")
+                // A fixed 1.4 GiB gate incorrectly rejects many 4 GiB Android phones.
+                // Let LiteRT-LM attempt initialization unless Android reports critical
+                // memory pressure or less than 700 MiB is currently available.
+                if (memory.lowMemory || memory.availMem < 700L * 1024L * 1024L) {
+                    val availableMb = memory.availMem / (1024L * 1024L)
+                    throw IllegalStateException(
+                        "এই মুহূর্তে Android-এর available RAM মাত্র ${availableMb} MB। " +
+                        "এটি 1.4 GB-এর বাধ্যতামূলক শর্ত নয়; অন্তত 700 MB ও Android-এর low-memory flag স্বাভাবিক থাকা দরকার।"
+                    )
                 }
-                closeEngine()
                 val candidate = Engine(EngineConfig(
                     modelPath = modelFile.absolutePath,
                     backend = Backend.CPU(),

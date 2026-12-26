@@ -164,7 +164,9 @@ function startVoice(){if(!window.NexusAndroid)return toast('Voice input unavaila
 function stopVoiceConversation(){voiceConversationActive=false;if(window.NexusAndroid)NexusAndroid.stopVoice();$('listen').textContent='● STOPPED'}
 window.nexusConversationStopped=()=>{$('screen').classList.remove('listening');$('listen').textContent='● STOPPED';voiceConversationActive=false;voiceRetryCount=0}
 window.nexusVoiceError=code=>{if(voiceConversationActive&&voiceRetryCount<5){voiceRetryCount++;$('listen').textContent='● RECONNECTING';setTimeout(()=>{if(voiceConversationActive&&!voiceSpeaking)NexusAndroid.startVoice()},900)}else{toast('ভয়েস সংযোগে সমস্যা হয়েছে।');voiceConversationActive=false;$('listen').textContent='● STANDBY'}}
-window.nexusTtsStarted=()=>{voiceSpeaking=true;if(voiceConversationActive)$('listen').textContent='● SPEAKING • MIC TO INTERRUPT'};\nwindow.nexusVoicePartial=t=>{if(voiceConversationActive&&t)$('listen').textContent='● শুনছি: '+t.slice(0,48)};\nwindow.nexusTtsComplete=()=>{voiceSpeaking=false;if(voiceConversationActive&&!manualVoiceStart&&window.NexusAndroid){$('listen').textContent='● LIVE CALL • YOUR TURN';setTimeout(()=>{if(voiceConversationActive&&!manualVoiceStart)NexusAndroid.startVoice()},280)}}
+window.nexusTtsStarted=()=>{voiceSpeaking=true;if(voiceConversationActive)$('listen').textContent='● SPEAKING • MIC TO INTERRUPT'};
+window.nexusVoicePartial=t=>{if(voiceConversationActive&&t)$('listen').textContent='● শুনছি: '+t.slice(0,48)};
+window.nexusTtsComplete=()=>{voiceSpeaking=false;if(voiceConversationActive&&!manualVoiceStart&&window.NexusAndroid){$('listen').textContent='● LIVE CALL • YOUR TURN';setTimeout(()=>{if(voiceConversationActive&&!manualVoiceStart)NexusAndroid.startVoice()},280)}}
 window.nexusModelStatus=s=>{if($('modelStatus'))$('modelStatus').textContent=s}
 window.nexusModelProgress=(copied,total)=>{
   const mb=n=>(n/1048576).toFixed(1);

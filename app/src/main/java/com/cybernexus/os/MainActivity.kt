@@ -60,7 +60,9 @@ class MainActivity : Activity() {
                 engine.setSpeechRate(0.96f)
                 engine.setPitch(1.08f)
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) {}
+                    override fun onStart(utteranceId: String?) {
+                        web.post { web.evaluateJavascript("window.nexusTtsStarted()", null) }
+                    }
                     override fun onDone(utteranceId: String?) {
                         web.post { web.evaluateJavascript("window.nexusTtsComplete()", null) }
                     }
@@ -598,7 +600,10 @@ class MainActivity : Activity() {
                 val safe = JSONObject.quote(spoken)
                 web.evaluateJavascript("window.nexusListening(false);window.nexusVoiceResult($safe)", null)
             }
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (partial.isNotBlank()) web.evaluateJavascript("window.nexusVoicePartial(" + JSONObject.quote(partial) + ")", null)
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

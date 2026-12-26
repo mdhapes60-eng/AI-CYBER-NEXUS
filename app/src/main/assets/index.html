@@ -141,7 +141,7 @@ function checkOnDeviceAI(){
     const d=JSON.parse(NexusAndroid.getAiDeviceProfile());
     const apiOk=d.sdk>=24;
     const ramOk=d.totalRamMb>=4096;
-    box.innerHTML='<b>Android '+escapeHtml(d.android)+' • API '+d.sdk+'</b><br>Total RAM: '+d.totalRamMb+' MB<br>Available RAM: '+d.availableRamMb+' MB<br>Low-memory flag: '+(d.lowMemory?'Yes':'No')+'<br>CPU ABI: '+escapeHtml((d.abis||[]).join(', '))+'<p class="hint">'+(apiOk?'Android API baseline is compatible with current LiteRT-LM Android minimum API 24.':'Android API is below LiteRT-LM minimum API 24.')+' '+(ramOk?'4 GB+ RAM baseline detected; real model performance still requires an on-device inference test.':'Under 4 GB RAM detected; a large language model may be slow or unstable.')+' No model is installed or downloaded in this build; this is a hardware profile only.</p>';
+    box.innerHTML='<b>Android '+escapeHtml(d.android)+' • API '+d.sdk+'</b><br>Total RAM: '+d.totalRamMb+' MB<br>Available RAM: '+d.availableRamMb+' MB<br>Low-memory flag: '+(d.lowMemory?'Yes':'No')+'<br>CPU ABI: '+escapeHtml((d.abis||[]).join(', '))+'<p class="hint">'+(apiOk?'Android API baseline is compatible with current LiteRT-LM Android minimum API 24.':'Android API is below LiteRT-LM minimum API 24.')+' '+(ramOk?'4 GB+ RAM baseline detected; real model performance still requires an on-device inference test.':'Under 4 GB RAM detected; a large language model may be slow or unstable.')+' APK-তে bundled model আছে; এই পরীক্ষা শুধু device profile দেখায়, model load করে না।</p>';
   }catch(e){box.textContent='Device profile could not be read.';}
 }
 let jarvisModelReady=false,queuedVoicePrompt=null,voiceConversationActive=false,voiceAnswerMode=false,voiceAnswerBuffer='',voiceRetryCount=0,manualVoiceStart=false;

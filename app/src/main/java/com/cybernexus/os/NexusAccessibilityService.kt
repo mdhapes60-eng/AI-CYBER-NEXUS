@@ -95,6 +95,25 @@ class NexusAccessibilityService : AccessibilityService() {
         return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
+    fun verifyVisibleText(expected: String): Boolean {
+        val query = expected.trim().take(2000)
+        if (query.isBlank()) return false
+        val root = rootInActiveWindow ?: return false
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 180) {
+            val node = queue.removeFirst()
+            visited++
+            if (node.isVisibleToUser && !node.isPassword && node.isEditable) {
+                val value = node.text?.toString().orEmpty()
+                if (value.contains(query, true)) return true
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        return false
+    }
+
     fun scroll(forward: Boolean): Boolean {
         val root = rootInActiveWindow ?: return false
         val queue = ArrayDeque<AccessibilityNodeInfo>()

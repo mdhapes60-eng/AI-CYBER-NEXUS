@@ -152,8 +152,17 @@ class MainActivity : Activity() {
                     .setMessage("বর্তমান অ্যাপের নির্বাচিত input field-এ এই লেখা বসাবে?\\n\\n" + clean.take(350))
                     .setNegativeButton("বাতিল", null)
                     .setPositiveButton("লিখে দাও") { _, _ ->
-                        val ok = NexusAccessibilityService.instance?.setFocusedText(clean) == true
-                        web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(if (ok) "লেখা বসানো হয়েছে; Send করা হয়নি" else "নির্বাচিত input field পাওয়া যায়নি") + ")", null)
+                        val service = NexusAccessibilityService.instance
+                        val accepted = service?.setFocusedText(clean) == true
+                        web.postDelayed({
+                            val verified = accepted && (NexusAccessibilityService.instance?.verifyVisibleText(clean) == true)
+                            val message = when {
+                                verified -> "লেখা বসানো ও দৃশ্যমান input-এ যাচাই হয়েছে; Send করা হয়নি"
+                                accepted -> "লেখা বসানোর নির্দেশ গৃহীত, কিন্তু স্ক্রিনে যাচাই করা যায়নি; Send করা হয়নি"
+                                else -> "নির্বাচিত input field পাওয়া যায়নি; কোনো লেখা বসানো হয়নি"
+                            }
+                            web.evaluateJavascript("window.nexusActionResult(" + JSONObject.quote(message) + ")", null)
+                        }, 350L)
                     }
                     .show()
             }
